@@ -12,8 +12,9 @@ function renderOwner() {
     return `<div class="page-shell owner-shell"><div class="empty-state">${icon("cottage")}<h1>Acceso para socios</h1><p>Entre como socio de Cabinas El Roble para recibir solicitudes, editar su alojamiento y confirmar o rechazar reservas.</p><button class="primary-button" type="button" data-action="owner-login">Entrar como socio</button><p class="prototype-note">Demostración: no pide contraseña. En la plataforma real, Nitza crea e invita la cuenta del socio (CTA-01).</p></div></div>`;
   }
   const cabin = getCabin("roble");
+  const interesados = Store.guests().filter((guest) => (guest.guardados || []).includes(cabin.id)).length;
   return `<div class="page-shell owner-shell">
-    <div class="owner-heading"><div><span class="owner-eyebrow">PANEL DEL SOCIO · DEMOSTRACIÓN</span><h1>Hola, ${escapeHtml(state.session.name)}</h1><p>Atienda las solicitudes, administre sus cabañas y su perfil de ${escapeHtml(cabin.name)}.</p></div><button class="secondary-button" type="button" data-owner-cabin="${cabin.id}">${icon("visibility")}Ver mi perfil público</button></div>
+    <div class="owner-heading"><div><span class="owner-eyebrow">PANEL DEL SOCIO · DEMOSTRACIÓN</span><h1>Hola, ${escapeHtml(state.session.name)}</h1><p>Atienda las solicitudes, administre sus cabañas y su perfil de ${escapeHtml(cabin.name)}.</p><span class="saved-count-chip">${icon("favorite")}${interesados === 1 ? "1 huésped guardó" : `${interesados} huéspedes guardaron`} su alojamiento</span></div><button class="secondary-button" type="button" data-owner-cabin="${cabin.id}">${icon("visibility")}Ver mi perfil público</button></div>
     <nav class="owner-tabs" aria-label="Secciones del panel"><a href="#solicitudes">${icon("inbox")}Solicitudes</a><a href="#mis-cabanas">${icon("cottage")}Mis cabañas</a><a href="#mi-perfil">${icon("storefront")}Mi perfil</a></nav>
     <div class="owner-inbox-layout" id="solicitudes">${Solicitudes.renderOwnerInbox()}${Solicitudes.renderOwnerSettings()}</div>
     ${Alojamiento.renderOwnerListing(cabin)}

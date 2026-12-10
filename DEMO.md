@@ -30,6 +30,17 @@ Se inspiran en cabañas típicas de cada zona, pero los nombres, precios y datos
 
 **Fechas ocupadas de muestra:** cada cabaña tiene noches ocupadas que se calculan desde el día de hoy (en `src/solicitudes.js`), así el calendario siempre muestra fechas cercanas no disponibles. En los próximos 4 días, Musgo y Neblina, Sol de Langosta, Mono Tití y Vista al Lago están llenos, y Brisa Caribeña, Marea Alta, Sendero Nuboso y Guiones Verde tienen una sola cabaña libre. En los resultados de búsqueda cada alojamiento muestra «Disponible», «Queda 1 cabaña» o «No disponible en esas fechas»; los llenos van al final y en gris.
 
+**Ingresar:** al tocar «Ingresar» se elige **Huésped** o **Socio** y el correo y la contraseña de prueba ya vienen cargados:
+
+| Rol | Correo | Contraseña |
+|---|---|---|
+| Huésped | huesped@tucabinacr.cr | CabinaDemo2026! |
+| Socio | anfitrion@tucabinacr.cr | CabinaDemo2026! |
+
+Los compañeros que crean su cuenta en la demo entran solo con su correo (sin contraseña). La cuenta de prueba del huésped tiene WhatsApp 8888 8888: para recibir avisos reales, cámbielo en «Mi cuenta».
+
+**Guardados:** el corazón guarda el alojamiento. Con sesión de huésped se guarda en su cuenta de Firebase (lo ve en cualquier teléfono) y tiene su pantalla «Guardados» en el menú y en la barra del celular; lo guardado sin sesión pasa a la cuenta al ingresar. En el inicio y en los resultados, los guardados salen primero. En el panel, el socio ve cuántos huéspedes guardaron su alojamiento.
+
 **Mi cuenta:** el huésped cambia su nombre, correo y WhatsApp y pone una foto de perfil (si cambia el correo, sus solicitudes pasan al correo nuevo). El socio completa «Sobre mí como socio»: nombre, correo, WhatsApp, quién es, dónde vive, desde cuándo recibe huéspedes, idiomas y foto. Eso aparece en «Conozca a su anfitrión» en su perfil público. Las fotos de perfil se reducen a 240 px y se guardan en Firebase, así todos los teléfonos las ven; los alojamientos de muestra tienen anfitriones ficticios.
 
 **Inicio:** la dirección es `https://andrjsm.github.io/tucabinacr/` (sin `index.html`) y debajo del título hay cuatro pasos cortos que explican cómo funciona la reserva.

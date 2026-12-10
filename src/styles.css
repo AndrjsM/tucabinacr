@@ -753,3 +753,41 @@ body[data-modo="socio"] .topbar { box-shadow: inset 0 -3px 0 var(--terracotta); 
 }
 .inbox-guest { display: flex; align-items: center; gap: 8px; }
 .account-avatar.small { width: 30px; height: 30px; font-size: 12px; }
+
+/* Calendario: noches ocupadas, salida posible y fechas bloqueadas */
+.cal-day.is-busy { cursor: not-allowed; }
+.cal-day.is-checkout-only { background: repeating-linear-gradient(135deg, #fff 0 4px, #ece8e0 4px 8px); border-color: var(--forest); }
+.cal-day.is-blocked { color: #c4beb2; cursor: not-allowed; }
+.cal-legend .lg-checkout::before { background: repeating-linear-gradient(135deg, #fff 0 2px, #ece8e0 2px 4px); border: 1px solid var(--forest); }
+.availability-error { display: flex; align-items: center; gap: 6px; margin: 10px 0 0; padding: 8px 10px; border-radius: 8px; background: #fbe9e3; color: #8a3417; font-size: 11px; font-weight: 600; }
+.availability-error .material-symbols-outlined { font-size: 17px; }
+button[data-action="submit-booking"]:disabled { opacity: 0.55; cursor: not-allowed; }
+
+/* Guardados: corazón con estado, animación y sección propia */
+.favorite-button { z-index: 2; transition: transform 0.15s ease, color 0.15s ease; cursor: pointer; }
+.favorite-button:hover { transform: scale(1.1); }
+.favorite-button.just-saved .material-symbols-outlined, .save-button.just-saved .material-symbols-outlined { animation: heart-pop 0.45s ease; }
+@keyframes heart-pop { 0% { transform: scale(1); } 40% { transform: scale(1.45); } 100% { transform: scale(1); } }
+.save-button.is-favorite { border-color: var(--terracotta); color: var(--terracotta); }
+.save-button.is-favorite .material-symbols-outlined { font-variation-settings: "FILL" 1; }
+.saved-chip { position: absolute; left: 9px; top: 9px; display: inline-flex; align-items: center; gap: 3px; padding: 3px 8px; border-radius: 999px; background: rgb(255 255 255 / 94%); color: var(--terracotta); font-size: 10px; font-weight: 700; }
+.saved-chip .material-symbols-outlined { font-size: 13px; font-variation-settings: "FILL" 1; }
+.saved-section h2 { display: inline-flex; align-items: center; gap: 6px; }
+.saved-section h2 .material-symbols-outlined { color: var(--terracotta); font-variation-settings: "FILL" 1; }
+.section-count { color: var(--muted); font-size: 11px; }
+.saved-hint { display: flex; align-items: center; gap: 6px; margin: -4px 0 12px; color: var(--muted); font-size: 11px; }
+.saved-hint .material-symbols-outlined { font-size: 15px; color: var(--terracotta); }
+.result-photo .favorite-button { top: 7px; right: 7px; }
+
+/* Ingreso: elegir huésped o socio */
+.role-picker { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 14px 0 4px; }
+.role-picker button { display: flex; align-items: center; gap: 8px; padding: 10px; border: 1.5px solid var(--line, #ddd5c6); border-radius: 10px; background: var(--white); text-align: left; cursor: pointer; transition: border-color 0.15s ease, background 0.15s ease; }
+.role-picker button .material-symbols-outlined { font-size: 22px; color: var(--muted); }
+.role-picker button strong { display: block; font-size: 13px; color: var(--ink, #2b2a26); }
+.role-picker button small { display: block; font-size: 10px; color: var(--muted); line-height: 1.3; }
+.role-picker button[aria-checked="true"] { border-color: var(--forest); background: #eef4ef; }
+.role-picker button[aria-checked="true"] .material-symbols-outlined { color: var(--forest); }
+.saved-count-chip { display: inline-flex; align-items: center; gap: 5px; margin-top: 8px; padding: 4px 10px; border-radius: 999px; background: #fbe9e3; color: #8a3417; font-size: 11px; font-weight: 600; }
+.saved-count-chip .material-symbols-outlined { font-size: 15px; font-variation-settings: "FILL" 1; }
+.saved-hint .text-link { padding: 0; border: 0; background: none; color: var(--forest); font: inherit; font-weight: 700; text-decoration: underline; cursor: pointer; }
+.saved-grid { margin-top: 8px; }

@@ -19,6 +19,7 @@ document.body.innerHTML = `
       <div class="profile-menu" id="profile-menu" hidden>
         <button type="button" data-action="auth-login" data-sin-sesion>Ingresar</button>
         <button type="button" data-action="auth-register" data-sin-sesion>Crear mi cuenta</button>
+        <button type="button" data-route="saved" data-modo="huesped" data-con-sesion>Guardados</button>
         <button type="button" data-route="reservations" data-modo="huesped" data-con-sesion>Mis reservas</button>
         <button type="button" data-route="owner" data-modo="socio" data-con-sesion>Panel del socio</button>
         <button type="button" data-route="account" data-con-sesion>Mi cuenta</button>
@@ -30,6 +31,7 @@ document.body.innerHTML = `
   <main id="app" tabindex="-1"></main>
   <nav class="mobile-nav" aria-label="Navegación inferior">
     <button class="mobile-nav-item" type="button" data-route="home" data-modo="huesped"><span class="material-symbols-outlined">explore</span><span>Explorar</span></button>
+    <button class="mobile-nav-item" type="button" data-route="saved" data-modo="huesped" data-con-sesion><span class="material-symbols-outlined">favorite</span><span>Guardados</span></button>
     <button class="mobile-nav-item" type="button" data-route="reservations" data-modo="huesped" data-con-sesion><span class="material-symbols-outlined">calendar_month</span><span>Mis reservas</span></button>
     <button class="mobile-nav-item" type="button" data-route="owner" data-modo="socio"><span class="material-symbols-outlined">inbox</span><span>Mi panel</span></button>
     <button class="mobile-nav-item" type="button" data-action="switch-mode" data-solo-socio hidden><span class="material-symbols-outlined">swap_horiz</span><span class="mode-switch-label">Modo</span></button>

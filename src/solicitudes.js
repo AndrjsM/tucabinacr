@@ -102,9 +102,25 @@ const Solicitudes = (() => {
     return `Quedan ${h} h ${String(m).padStart(2, "0")} min ${String(s).padStart(2, "0")} s`;
   }
 
+  // Primera noche ocupada dentro de una estadía, o "" si todas están libres.
+  // La salida puede caer en una noche ocupada: ese día llega el otro huésped.
+  function rangeConflict(cabinId, unitId, checkIn, checkOut) {
+    const busy = occupiedNights(cabinId, unitId);
+    return nightsOf({ checkIn, checkOut }).find((night) => busy.has(night)) || "";
+  }
+
+  // Última salida posible si se llega en checkIn: el día de la siguiente noche ocupada.
+  function lastCheckout(cabinId, unitId, checkIn) {
+    const busy = occupiedNights(cabinId, unitId);
+    return [...busy].filter((night) => night > checkIn).sort()[0] || "";
+  }
+
   // ---------- Calendario de disponibilidad (página de solicitud) ----------
   function renderAvailability(cabinId, unitId, checkIn, checkOut) {
     const occupied = occupiedNights(cabinId, unitId);
+    const choosingCheckout = Boolean(state.pickingCheckout);
+    const limit = choosingCheckout ? lastCheckout(cabinId, unitId, checkIn) : "";
+    const conflict = rangeConflict(cabinId, unitId, checkIn, checkOut);
     const start = new Date(today);
     const offset = (start.getDay() + 6) % 7; // lunes primero
     start.setDate(start.getDate() - offset);
@@ -115,16 +131,21 @@ const Solicitudes = (() => {
       const value = toDateInput(day);
       const past = day < today;
       const busy = occupied.has(value);
+      // Eligiendo la salida: se puede salir el día en que llega otro huésped, pero no saltarse su reserva.
+      const checkoutOnly = choosingCheckout && busy && value === limit;
+      const beyond = choosingCheckout && limit && value > limit;
+      const blocked = past || (busy && !checkoutOnly) || beyond;
       const selected = value === checkIn || value === checkOut;
       const inRange = value > checkIn && value < checkOut;
-      const classes = ["cal-day", past ? "is-past" : "", busy ? "is-busy" : "", selected ? "is-selected" : "", inRange ? "is-range" : ""].filter(Boolean).join(" ");
-      const label = `${formatDate(value, { day: "numeric", month: "long" })}${busy ? ", no disponible" : past ? "" : ", disponible"}`;
-      cells.push(`<button type="button" class="${classes}" data-day="${value}" ${past ? "disabled" : ""} aria-label="${label}">${day.getDate() === 1 ? `<small>${formatDate(value, { month: "short" })}</small>` : ""}${day.getDate()}</button>`);
+      const classes = ["cal-day", past ? "is-past" : "", busy && !checkoutOnly ? "is-busy" : "", checkoutOnly ? "is-checkout-only" : "", beyond && !busy ? "is-blocked" : "", selected ? "is-selected" : "", inRange ? "is-range" : ""].filter(Boolean).join(" ");
+      const label = `${formatDate(value, { day: "numeric", month: "long" })}${checkoutOnly ? ", disponible solo para salida" : busy ? ", ocupado" : beyond ? ", no disponible: hay una reserva antes" : past ? "" : ", disponible"}`;
+      cells.push(`<button type="button" class="${classes}" data-day="${value}" ${blocked ? "disabled" : ""} aria-label="${label}">${day.getDate() === 1 ? `<small>${formatDate(value, { month: "short" })}</small>` : ""}${day.getDate()}</button>`);
     }
     return `<div class="cal-head">${["L", "K", "M", "J", "V", "S", "D"].map((d) => `<span>${d}</span>`).join("")}</div>
       <div class="cal-grid">${cells.join("")}</div>
-      <div class="cal-legend"><span class="lg-selected">Su selección</span><span class="lg-busy">No disponible</span></div>
-      <p class="inline-note">Toque la noche de llegada y luego la de salida. La disponibilidad es orientativa hasta que el socio confirme.</p>`;
+      <div class="cal-legend"><span class="lg-selected">Su selección</span><span class="lg-busy">Ocupado</span>${choosingCheckout && limit ? `<span class="lg-checkout">Solo salida</span>` : ""}</div>
+      ${conflict ? `<p class="availability-error" role="alert">${icon("event_busy")}La noche del ${formatDate(conflict, { day: "numeric", month: "long" })} ya está reservada. Elija otras fechas.</p>` : ""}
+      <p class="inline-note">${choosingCheckout ? `Ahora toque el día de salida${limit ? ` (a más tardar el ${formatDate(limit, { day: "numeric", month: "long" })})` : ""}.` : "Toque el día de llegada y luego el de salida. Las noches ocupadas no se pueden elegir."}</p>`;
   }
 
   // ---------- Mis reservas (huésped) ----------
@@ -375,5 +396,5 @@ const Solicitudes = (() => {
     });
   }
 
-  return { start, contactDeadline, occupiedNights, freeUnits, nightsOf, renderAvailability, renderGuestReservations, renderOwnerInbox, renderOwnerSettings, guest };
+  return { start, contactDeadline, occupiedNights, rangeConflict, lastCheckout, freeUnits, nightsOf, renderAvailability, renderGuestReservations, renderOwnerInbox, renderOwnerSettings, guest };
 })();

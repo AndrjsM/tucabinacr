@@ -204,6 +204,7 @@ const Store = (() => {
     deleteGuest,
     findGuest,
     guest: (email) => guests.find((item) => item.id === guestKey(email)) || null,
+    guests: () => [...guests],
     isReady: () => ready,
     all: () => [...requests].sort((a, b) => String(b.createdAt).localeCompare(String(a.createdAt))),
     get: (id) => requests.find((item) => item.id === id),

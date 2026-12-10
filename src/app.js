@@ -67,6 +67,7 @@ const state = {
   inboxCabin: "todos",
   lightbox: null,
   authTab: "register",
+  authRole: "huesped",
   nextAfterLogin: "home",
   pendingReservation: null,
   reservation: null,
@@ -75,7 +76,7 @@ const state = {
   cancelNote: "",
 };
 
-const pageFiles = { home: "./", results: "resultados.html", detail: "cabina.html", unit: "unidad.html", booking: "solicitud.html", auth: "ingresar.html", reservations: "reservas.html", account: "cuenta.html", owner: "anfitrion.html", comingSoon: "proximamente.html" };
+const pageFiles = { home: "./", results: "resultados.html", detail: "cabina.html", unit: "unidad.html", booking: "solicitud.html", auth: "ingresar.html", reservations: "reservas.html", saved: "guardados.html", account: "cuenta.html", owner: "anfitrion.html", comingSoon: "proximamente.html" };
 
 function toDateInput(date) {
   return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
@@ -166,11 +167,20 @@ function renderAmenityTags(cabin, limit = 3) {
   return cabin.amenities.slice(0, limit).map(([name, label]) => `<span class="amenity-tag">${icon(name)}${label}</span>`).join("");
 }
 
+// Botón de corazón (tarjetas) con su estado.
+function favoriteButton(cabin) {
+  const favorite = state.favoriteIds.has(cabin.id);
+  return `<button class="favorite-button ${favorite ? "is-favorite" : ""}" type="button" data-favorite="${cabin.id}" aria-pressed="${favorite}" aria-label="${favorite ? "Quitar de guardados" : "Guardar"} ${escapeHtml(cabin.name)}" title="${favorite ? "Quitar de guardados" : "Guardar"}">${icon("favorite")}</button>`;
+}
+
+// Guardados primero, conservando el orden original entre iguales.
+const savedFirst = (list) => [...list].sort((a, b) => state.favoriteIds.has(b.id) - state.favoriteIds.has(a.id));
+
 function renderStayCard(cabin) {
   const favorite = state.favoriteIds.has(cabin.id);
   return `<article class="stay-card" data-cabin="${cabin.id}" tabindex="0" role="button" aria-label="Ver detalles de ${cabin.name}">
     <div class="stay-photo"><img src="${cabin.image}" alt="Foto de ${cabin.name}" loading="lazy"><span class="stay-location-chip">${cabin.province}</span>
-      <button class="favorite-button ${favorite ? "is-favorite" : ""}" type="button" data-favorite="${cabin.id}" aria-pressed="${favorite}" aria-label="${favorite ? "Quitar de" : "Agregar a"} favoritos">${icon("favorite")}</button>
+      ${favoriteButton(cabin)}${favorite ? `<span class="saved-chip">${icon("favorite")}Guardado</span>` : ""}
     </div>
     <div class="stay-content"><div class="stay-name-row"><h3 class="stay-name">${cabin.name}</h3><span class="stay-rating">★ 4,9</span></div>
       <p class="stay-meta">${cabin.location} · Hasta ${cabin.guests} personas</p>
@@ -187,6 +197,8 @@ function renderPhotoCredits() {
 }
 
 function renderHome() {
+  const saved = cabins.filter((cabin) => state.favoriteIds.has(cabin.id));
+  const others = cabins.filter((cabin) => !state.favoriteIds.has(cabin.id));
   return `<div class="page-shell home-shell">
     <div class="home-heading"><h1>Encuentre su próxima escapada</h1><p>Cabinas y hospedajes en Costa Rica, directo con cada socio.</p></div>
     <ol class="how-it-works" aria-label="Cómo funciona una reserva">
@@ -204,14 +216,13 @@ function renderHome() {
     </form>
     <span class="piloto2-chip">${icon("schedule")}Búsqueda por zona y mapa: Piloto 2, fuera del alcance actual</span>
 
-    <section class="zone-section" aria-labelledby="zone-title"><div class="section-head"><h2 id="zone-title">Zonas populares</h2><button type="button" data-action="all-zones">Ver todas</button></div>
-      <div class="zone-grid">${zones.map((zone) => `<button class="zone-card" type="button" data-zone="${zone.name}" aria-label="Explorar ${zone.name}">
-        <img src="${zone.image}" alt="" loading="lazy"><span class="zone-card-copy"><strong>${zone.name}</strong><small>${zone.subtitle}</small></span>
-      </button>`).join("")}</div>
-    </section>
+    ${saved.length ? `<section class="recommended-section saved-section" aria-labelledby="saved-title"><div class="section-head"><h2 id="saved-title">${icon("favorite")}Sus guardados</h2><span class="section-count">${saved.length} ${saved.length === 1 ? "alojamiento" : "alojamientos"}</span></div>
+      <div class="recommend-grid">${saved.map(renderStayCard).join("")}</div>
+    </section>` : ""}
 
-    <section class="recommended-section" aria-labelledby="recommended-title"><div class="section-head"><h2 id="recommended-title">Cabinas recomendadas</h2><button type="button" data-action="all-cabins">Ver en mapa</button></div>
-      <div class="recommend-grid">${cabins.map(renderStayCard).join("")}</div>
+    <section class="recommended-section" aria-labelledby="recommended-title"><div class="section-head"><h2 id="recommended-title">${saved.length ? "Más cabinas" : "Cabinas recomendadas"}</h2><button type="button" data-action="all-cabins">Ver en mapa</button></div>
+      ${saved.length ? "" : `<p class="saved-hint">${icon("favorite")}Toque el corazón para guardar un alojamiento: sus guardados aparecen primero aquí.</p>`}
+      <div class="recommend-grid">${others.map(renderStayCard).join("")}</div>
       ${renderPhotoCredits()}
     </section>
   </div>`;
@@ -233,7 +244,7 @@ function renderAvailabilityBadge(cabin) {
 function renderResultCard(cabin) {
   const full = cabinAvailability(cabin).free === 0;
   return `<article class="result-card ${state.selectedCabinId === cabin.id ? "is-selected" : ""} ${full ? "is-full" : ""}" data-cabin="${cabin.id}" tabindex="0" role="button" aria-label="Ver detalles de ${cabin.name}${full ? ", no disponible en esas fechas" : ""}">
-    <div class="result-photo"><img src="${cabin.image}" alt="Foto de ${cabin.name}" loading="lazy">${renderAvailabilityBadge(cabin)}</div>
+    <div class="result-photo"><img src="${cabin.image}" alt="Foto de ${cabin.name}" loading="lazy">${renderAvailabilityBadge(cabin)}${favoriteButton(cabin)}</div>
     <div class="result-info"><div><div class="result-title-row"><h2>${cabin.name}</h2><span class="stay-rating">★ 4,9</span></div>
       <p class="result-location">${cabin.location} · ${cabin.distance}</p><p class="result-capacity">Hasta ${cabin.guests} personas</p>
       <div class="amenity-row">${renderAmenityTags(cabin, 2)}</div></div>
@@ -269,7 +280,7 @@ function renderResults() {
       </div>
     </div>
     <div class="results-layout" data-view="${state.resultView}">
-      <section class="results-list" aria-label="Alojamientos encontrados">${filtered.length ? [...filtered].sort((a, b) => (cabinAvailability(a).free === 0) - (cabinAvailability(b).free === 0)).map(renderResultCard).join("") : `<div class="empty-state">${icon("search_off")}<h2>No encontramos cabinas</h2><p>Pruebe otra zona o quite alguno de los filtros.</p></div>`}</section>
+      <section class="results-list" aria-label="Alojamientos encontrados">${filtered.length ? savedFirst(filtered).sort((a, b) => (cabinAvailability(a).free === 0) - (cabinAvailability(b).free === 0)).map(renderResultCard).join("") : `<div class="empty-state">${icon("search_off")}<h2>No encontramos cabinas</h2><p>Pruebe otra zona o quite alguno de los filtros.</p></div>`}</section>
       <section class="map-panel" aria-label="Mapa de alojamientos">
         <div id="map" role="application" aria-label="Mapa de alojamientos"></div>
         <div class="map-overlay"><button class="map-control" type="button" data-action="recenter">${icon("my_location")}Centrar mapa</button></div>
@@ -292,6 +303,7 @@ function renderBooking() {
   const quote = bookingQuote(unit, nights, selected);
   const me = guestProfile();
   const paquete = Alojamiento.ofertaDe(cabin).paquete;
+  const conflict = nights > 0 && Solicitudes.rangeConflict(cabin.id, unit.id, state.checkIn, state.checkOut);
   return `<div class="page-shell booking-shell">
     <button class="back-link" type="button" data-route="detail">${icon("arrow_back")}Volver al alojamiento</button>
     <div class="booking-head"><h1>Solicitud de reserva</h1><p>${cabin.name} · ${cabin.location}</p></div>
@@ -322,9 +334,10 @@ function renderBooking() {
       <div class="price-total"><span>Total estimado<br><small>Pago directo al alojamiento</small></span><strong>${formatCurrency(quote.total)}</strong></div>
       ${quote.totalDescuentos ? `<p class="saving-note">${icon("sell")}Ahorra ${formatCurrency(quote.totalDescuentos)} con las promociones del socio.</p>` : ""}
       <div class="inline-note">Al enviar la solicitud, las fechas quedan pendientes de confirmación. El socio le contacta por WhatsApp para coordinar los detalles y el pago directo.</div>
-      <button class="primary-button" type="button" data-action="submit-booking">Solicitar reserva · ${formatCurrency(quote.total)}</button>
+      ${conflict ? `<p class="availability-error">${icon("event_busy")}Esas fechas cruzan una reserva existente.</p>` : ""}
+      <button class="primary-button" type="button" data-action="submit-booking" ${conflict ? "disabled" : ""}>Solicitar reserva · ${formatCurrency(quote.total)}</button>
     </aside></div>
-    <div class="booking-sticky-submit"><button class="primary-button" type="button" data-action="submit-booking">Solicitar reserva · ${formatCurrency(quote.total)}</button></div>
+    <div class="booking-sticky-submit"><button class="primary-button" type="button" data-action="submit-booking" ${conflict ? "disabled" : ""}>${conflict ? "Elija fechas disponibles" : `Solicitar reserva · ${formatCurrency(quote.total)}`}</button></div>
   </div>`;
 }
 
@@ -334,6 +347,48 @@ function renderStepper(key, title, caption, value, min, max) {
 
 function renderReservations() {
   return Solicitudes.renderGuestReservations();
+}
+
+// Guardados del huésped: se guardan en su cuenta de Firebase cuando tiene sesión.
+function renderSaved() {
+  const saved = cabins.filter((cabin) => state.favoriteIds.has(cabin.id));
+  const guest = state.session?.role === "guest";
+  const head = `<div class="home-heading"><h1>Guardados</h1><p>${guest ? "Quedan en su cuenta: los ve en cualquier teléfono donde ingrese." : "Ingrese para conservarlos en su cuenta."}</p></div>`;
+  if (!saved.length) {
+    return `<div class="page-shell">${head}<div class="empty-state">${icon("favorite")}<h2>Todavía no tiene guardados</h2><p>Toque el corazón de un alojamiento para tenerlo a mano aquí.</p><button class="primary-button" type="button" data-route="home">Explorar cabinas</button></div></div>`;
+  }
+  return `<div class="page-shell">${head}
+    ${guest ? "" : `<p class="saved-hint">${icon("info")}Estos guardados están solo en este navegador. <button class="text-link" type="button" data-action="auth-login">Ingresar</button></p>`}
+    <div class="recommend-grid saved-grid">${saved.map(renderStayCard).join("")}</div>
+  </div>`;
+}
+
+// Guarda la lista de guardados en la cuenta del huésped.
+function syncFavoritesToAccount() {
+  if (state.session?.role !== "guest") return Promise.resolve();
+  const current = Store.guest(state.session.email) || { name: state.session.name, email: state.session.email, phone: state.session.phone };
+  return Store.saveGuest({ ...current, guardados: [...state.favoriteIds] }).catch((error) => {
+    console.error(error);
+    toast("No se pudo guardar en su cuenta. Queda en este teléfono.");
+  });
+}
+
+// Al ingresar: une lo guardado sin sesión con lo que ya tenía la cuenta.
+function mergeFavoritesFromAccount(profile) {
+  const before = state.favoriteIds.size;
+  (profile?.guardados || []).forEach((id) => state.favoriteIds.add(id));
+  persistDemoState();
+  const fromAccount = new Set(profile?.guardados || []);
+  if ([...state.favoriteIds].some((id) => !fromAccount.has(id)) || before !== state.favoriteIds.size) syncFavoritesToAccount();
+}
+
+// Ingreso del socio (desde el panel o desde «Ingresar» como socio).
+function ownerLogin() {
+  state.session = { name: Store.settings().anfitrion?.nombre || "Socio de Cabinas El Roble", email: Store.settings().correo || "socio@demo", role: "owner" };
+  state.mode = "socio";
+  persistDemoState();
+  navigate("owner");
+  toast("Entró al panel del socio.");
 }
 
 // Perfil con el que se reserva: la cuenta del huésped o, en modo huésped, los datos del socio.
@@ -471,12 +526,13 @@ function render() {
     booking: renderBooking,
     auth: renderAuth,
     reservations: renderReservations,
+    saved: renderSaved,
     account: renderAccount,
     owner: renderOwner,
     comingSoon: renderComingSoon,
     notFound: () => `<div class="page-shell"><div class="empty-state"><h1>No encontramos esta cabaña</h1><p>El enlace no corresponde a un alojamiento de demostración.</p><button class="primary-button" type="button" data-route="home">Explorar cabinas</button></div></div>`,
   };
-  const titles = { home: "Explorar cabinas", results: "Resultados", detail: getCabin().name, unit: `${getSelectedUnit().name} · ${getCabin().name}`, booking: "Solicitud de reserva", auth: "Ingresar", reservations: "Mis reservas", account: "Mi cuenta", owner: "Panel del socio", comingSoon: "Próximamente", notFound: "Cabina no encontrada" };
+  const titles = { home: "Explorar cabinas", results: "Resultados", detail: getCabin().name, unit: `${getSelectedUnit().name} · ${getCabin().name}`, booking: "Solicitud de reserva", auth: "Ingresar", reservations: "Mis reservas", saved: "Guardados", account: "Mi cuenta", owner: "Panel del socio", comingSoon: "Próximamente", notFound: "Cabina no encontrada" };
   document.title = `${titles[state.screen] || "TuCabinaCR"} — TuCabinaCR`;
   app.innerHTML = (screens[state.screen] || renderHome)();
   updateNavigation();
@@ -601,7 +657,7 @@ async function completeReservation() {
   if (nights < 1) return toast("Seleccione una fecha de salida posterior a la llegada.");
   if (data.guests > unit.guests) return toast(`La unidad seleccionada admite hasta ${unit.guests} personas.`);
   const busy = Solicitudes.occupiedNights(cabin.id, unit.id);
-  if (Solicitudes.nightsOf(data).some((night) => busy.has(night))) return toast("Algunas de esas noches ya no están disponibles. Elija otras fechas en el calendario.");
+  if (Solicitudes.nightsOf(data).some((night) => busy.has(night))) return toast("Esas fechas cruzan una reserva existente. Elija otras fechas en el calendario.");
   const duplicate = Store.all().some((item) => item.guestEmail === me.email && item.cabinId === cabin.id && ["nueva", "contactada"].includes(item.status) && new Date(item.deadline) > new Date());
   if (duplicate) return toast("Ya tiene una solicitud activa en este alojamiento. Espere a que el socio le contacte.");
   document.querySelectorAll('[data-action="submit-booking"]').forEach((button) => { button.disabled = true; button.textContent = "Enviando…"; });
@@ -749,11 +805,16 @@ function closeModal() {
 
 function pickDay(value) {
   state.pendingReservation = collectBookingForm();
+  const cabinId = state.cabinId;
+  const unitId = getSelectedUnit().id;
+  const busy = Solicitudes.occupiedNights(cabinId, unitId);
   if (!state.pickingCheckout || value <= state.checkIn) {
+    if (busy.has(value)) return toast("Esa noche ya está reservada. Elija otro día de llegada.");
     state.checkIn = value;
     state.checkOut = toDateInput(addDays(new Date(`${value}T12:00:00`), 1));
     state.pickingCheckout = true;
   } else {
+    if (Solicitudes.rangeConflict(cabinId, unitId, state.checkIn, value)) return toast("Entre esas fechas hay noches reservadas. Elija una salida anterior.");
     state.checkOut = value;
     state.pickingCheckout = false;
   }
@@ -763,9 +824,24 @@ function pickDay(value) {
 }
 
 function updateBookingDate(input) {
-  if (input.name === "checkin") state.checkIn = input.value;
+  const unitId = getSelectedUnit().id;
+  const busy = Solicitudes.occupiedNights(state.cabinId, unitId);
+  if (input.name === "checkin") {
+    if (busy.has(input.value)) {
+      toast("Esa noche ya está reservada. Elija otro día de llegada.");
+      render();
+      return;
+    }
+    state.checkIn = input.value;
+  }
   if (input.name === "checkout") state.checkOut = input.value;
   if (state.checkOut <= state.checkIn) state.checkOut = toDateInput(addDays(new Date(`${state.checkIn}T12:00:00`), 1));
+  const limit = Solicitudes.lastCheckout(state.cabinId, unitId, state.checkIn);
+  if (limit && state.checkOut > limit) {
+    state.checkOut = limit;
+    toast(`Desde la noche del ${formatDate(limit, { day: "numeric", month: "long" })} ya está reservado: la salida queda ese día.`);
+  }
+  state.pickingCheckout = false;
   const pending = collectBookingForm();
   state.pendingReservation = pending;
   render();
@@ -804,10 +880,16 @@ document.addEventListener("click", (event) => {
   if (favoriteButton) {
     event.stopPropagation();
     const id = favoriteButton.dataset.favorite;
-    state.favoriteIds.has(id) ? state.favoriteIds.delete(id) : state.favoriteIds.add(id);
+    const added = !state.favoriteIds.has(id);
+    added ? state.favoriteIds.add(id) : state.favoriteIds.delete(id);
     persistDemoState();
-    if (state.screen === "detail") render();
-    else favoriteButton.classList.toggle("is-favorite", state.favoriteIds.has(id));
+    syncFavoritesToAccount();
+    const name = cabins.find((cabin) => cabin.id === id)?.name || "El alojamiento";
+    toast(added ? `${name} quedó en sus guardados.` : `${name} salió de sus guardados.`);
+    const scrollY = window.scrollY;
+    render();
+    window.scrollTo(0, scrollY);
+    if (added) document.querySelectorAll(`[data-favorite="${id}"]`).forEach((button) => button.classList.add("just-saved"));
     return;
   }
 
@@ -853,6 +935,13 @@ document.addEventListener("click", (event) => {
     if (next + state[key === "adults" ? "children" : "adults"] > limit) return;
     state[key] = next;
     state.pendingReservation = collectBookingForm();
+    render();
+    return;
+  }
+
+  const authRole = event.target.closest("[data-auth-role]");
+  if (authRole) {
+    state.authRole = authRole.dataset.authRole;
     render();
     return;
   }
@@ -931,11 +1020,13 @@ document.addEventListener("click", (event) => {
       break;
     case "book":
       state.selectedUnitId = getCabin().units[0].id;
+      state.pickingCheckout = false;
       state.pendingReservation = null;
       navigate("booking");
       break;
     case "book-unit":
       state.selectedUnitId = action.dataset.id;
+      state.pickingCheckout = false;
       state.pendingReservation = null;
       navigate("booking");
       break;
@@ -966,11 +1057,7 @@ document.addEventListener("click", (event) => {
       startAuth("reservations");
       break;
     case "owner-login":
-      state.session = { name: Store.settings().anfitrion?.nombre || "Socio de Cabinas El Roble", email: Store.settings().correo || "socio@demo", role: "owner" };
-      state.mode = "socio";
-      persistDemoState();
-      navigate("owner");
-      toast("Entró al panel del socio.");
+      ownerLogin();
       break;
     case "coming-soon":
       navigate("comingSoon");
@@ -1003,6 +1090,7 @@ document.addEventListener("click", (event) => {
       break;
     case "logout":
       state.session = null;
+      state.favoriteIds = new Set();
       state.mode = "huesped";
       persistDemoState();
       navigate("home");
@@ -1221,8 +1309,16 @@ Fotos.load().then(() => {
 });
 Store.subscribe(() => {
   Alojamiento.apply(getCabin("roble"));
+  // Guardados de la cuenta: si cambian en otro teléfono, se reflejan aquí.
+  if (state.session?.role === "guest") {
+    const remote = Store.guest(state.session.email)?.guardados;
+    if (Array.isArray(remote) && remote.join() !== [...state.favoriteIds].join()) {
+      state.favoriteIds = new Set(remote);
+      persistDemoState();
+    }
+  }
   const typing = document.activeElement?.matches("input, textarea, select");
-  if (["home", "results", "detail", "unit", "booking", "account"].includes(state.screen) && !typing && !document.querySelector("#cancel-modal")) {
+  if (["home", "results", "detail", "unit", "booking", "account", "saved"].includes(state.screen) && !typing && !document.querySelector("#cancel-modal")) {
     const y = window.scrollY;
     if (state.screen === "booking") state.pendingReservation = collectBookingForm();
     render();
