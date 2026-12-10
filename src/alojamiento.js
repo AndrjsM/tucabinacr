@@ -1,14 +1,13 @@
-// Ficha del alojamiento que administra el socio: comodidades y servicios
-// (elegidos de listas cerradas, según ALO-06), precio por noche, promociones
-// y fotos. La ficha se guarda en Firebase (ajustes/socio → alojamiento) para
-// que todos los teléfonos la vean; las fotos quedan en este navegador.
+// Alojamiento que administra el socio: su perfil (portada, descripción,
+// promociones y servicios adicionales) y sus cabañas, cada una con precio,
+// capacidad, comodidades y galería propia. Comodidades y servicios salen de
+// listas cerradas (ALO-06). Los datos van a Firebase (ajustes/socio →
+// alojamiento) para que todos los teléfonos los vean; las fotos quedan en el
+// navegador del socio (Fotos, en IndexedDB).
 const Alojamiento = (() => {
-  const PHOTOS_KEY = "tucabinacr-fotos";
-  const MAX_PHOTOS = 6;
-  const MAX_FILE_MB = 8;
-  const FORMATS = ["image/jpeg", "image/png", "image/webp"];
+  const MAX_UNIT_PHOTOS = 12;
+  const DEFAULT_IMAGES = ["src/images/cabin-forest.svg", "src/images/cabin-lake.svg", "src/images/cabin-coast.svg"];
 
-  // Comodidades incluidas en la estadía (como en Airbnb): el socio solo marca las que tiene.
   const COMODIDADES = [
     { id: "wifi", icon: "wifi", label: "Wi-Fi", grupo: "Lo básico" },
     { id: "ducha", icon: "shower", label: "Ducha con agua caliente", grupo: "Lo básico" },
@@ -34,7 +33,6 @@ const Alojamiento = (() => {
     { id: "extintor", icon: "fire_extinguisher", label: "Extintor", grupo: "Seguridad" },
   ];
 
-  // Servicios adicionales que el huésped puede agregar a su reserva, con precio del socio.
   const SERVICIOS = [
     { id: "desayuno", icon: "free_breakfast", name: "Desayuno típico", detail: "Gallo pinto, huevos, fruta y café.", unidad: "persona" },
     { id: "termales", icon: "hot_tub", name: "Tour de aguas termales", detail: "Entrada y transporte coordinado.", unidad: "persona" },
@@ -51,8 +49,11 @@ const Alojamiento = (() => {
   const UNIDADES = { persona: "por persona", estadia: "por estadía" };
 
   const DEFAULT = {
-    precios: { familiar: 45000, pareja: 30000 },
-    comodidades: ["wifi", "ducha", "ropa", "cocina", "parqueo", "cargador", "mascotas", "piscina", "parrilla", "vista"],
+    descripcion: "Un alojamiento familiar rodeado de naturaleza, con espacios tranquilos para disfrutar la zona del Arenal.",
+    unidades: [
+      { id: "familiar", nombre: "Cabina Familiar", huespedes: 6, dormitorios: 2, camas: "1 cama matrimonial y 2 camarotes", precio: 45000, descripcion: "Amplia y luminosa, con cocina equipada y vista a las montañas. Ideal para familias.", comodidades: ["wifi", "ducha", "ropa", "cocina", "parqueo", "cargador", "mascotas", "piscina", "parrilla", "vista"] },
+      { id: "pareja", nombre: "Cabina Pareja", huespedes: 2, dormitorios: 1, camas: "1 cama king", precio: 30000, descripcion: "Íntima y tranquila, con terraza privada para ver el volcán.", comodidades: ["wifi", "ducha", "ropa", "parqueo", "terraza", "jacuzzi", "vista"] },
+    ],
     servicios: [{ id: "desayuno", precio: 4500 }, { id: "termales", precio: 15000 }, { id: "sendero", precio: 5000 }, { id: "transporte", precio: 12000 }],
     promo: { activa: true, nombre: "Promo de temporada", pct: 10 },
     noches: { activa: true, min: 3, pct: 10 },
@@ -61,9 +62,18 @@ const Alojamiento = (() => {
 
   function config() {
     const saved = Store.settings().alojamiento || {};
+    let unidades = Array.isArray(saved.unidades) && saved.unidades.length ? saved.unidades : null;
+    if (!unidades) {
+      // Ficha de la versión anterior: precios por cabaña y comodidades generales.
+      unidades = DEFAULT.unidades.map((unit) => ({
+        ...unit,
+        precio: Number(saved.precios?.[unit.id]) || unit.precio,
+        comodidades: unit.id === "familiar" && Array.isArray(saved.comodidades) ? saved.comodidades : unit.comodidades,
+      }));
+    }
     return {
-      precios: { ...DEFAULT.precios, ...(saved.precios || {}) },
-      comodidades: Array.isArray(saved.comodidades) ? saved.comodidades : DEFAULT.comodidades,
+      descripcion: saved.descripcion || DEFAULT.descripcion,
+      unidades,
       servicios: Array.isArray(saved.servicios) ? saved.servicios : DEFAULT.servicios,
       promo: { ...DEFAULT.promo, ...(saved.promo || {}) },
       noches: { ...DEFAULT.noches, ...(saved.noches || {}) },
@@ -73,25 +83,45 @@ const Alojamiento = (() => {
 
   function comodidad(id) { return COMODIDADES.find((item) => item.id === id); }
   function servicio(id) { return SERVICIOS.find((item) => item.id === id); }
+  function amenityPairs(ids) { return ids.map(comodidad).filter(Boolean).map((item) => [item.icon, item.label]); }
 
-  // Servicios que ofrece el socio, con su precio.
   function serviciosOfrecidos() {
     return config().servicios.map((item) => ({ ...servicio(item.id), precio: Number(item.precio) || 0 })).filter((item) => item.id);
+  }
+
+  function unitImage(unit, index) {
+    return Fotos.list(unit.id)[0] || DEFAULT_IMAGES[index % DEFAULT_IMAGES.length];
   }
 
   // Copia la ficha del socio sobre Cabinas El Roble para que las demás pantallas la usen.
   function apply(cabin) {
     if (!cabin || cabin.id !== "roble") return;
     const cfg = config();
-    cabin.units.forEach((unit) => { if (cfg.precios[unit.id]) unit.price = Number(cfg.precios[unit.id]); });
+    const socio = Store.settings();
+    cabin.name = socio.nombre || "Cabinas El Roble";
+    cabin.description = cfg.descripcion;
+    cabin.units = cfg.unidades.map((unit, index) => ({
+      id: unit.id,
+      name: unit.nombre,
+      guests: Number(unit.huespedes) || 1,
+      bedrooms: Number(unit.dormitorios) || 1,
+      beds: unit.camas || "",
+      price: Number(unit.precio) || 0,
+      description: unit.descripcion || "",
+      amenities: amenityPairs(unit.comodidades || []),
+      info: [unit.camas, ...amenityPairs(unit.comodidades || []).slice(0, 2).map(([, label]) => label)].filter(Boolean).join(" · "),
+      image: unitImage(unit, index),
+      photos: Fotos.list(unit.id),
+    }));
     cabin.price = Math.min(...cabin.units.map((unit) => unit.price));
-    cabin.amenities = cfg.comodidades.map(comodidad).filter(Boolean).map((item) => [item.icon, item.label]);
+    cabin.guests = Math.max(...cabin.units.map((unit) => unit.guests));
+    const ids = [...new Set(cfg.unidades.flatMap((unit) => unit.comodidades || []))];
+    cabin.amenities = amenityPairs(COMODIDADES.map((item) => item.id).filter((id) => ids.includes(id)));
     cabin.services = serviciosOfrecidos().map((item) => ({ icon: item.icon, name: item.name, detail: item.detail, price: `${formatCurrency(item.precio)} ${UNIDADES[item.unidad]}` }));
-    const photos = listPhotos();
-    if (photos.length) cabin.image = photos[0];
+    cabin.cover = Fotos.list("portada")[0] || null;
+    cabin.image = cabin.cover || cabin.units[0]?.image || DEFAULT_IMAGES[0];
   }
 
-  // Precio de la estadía: alojamiento, promociones, servicios y descuento por paquete.
   function quote({ unitPrice, nights, guests, serviceIds = [] }) {
     const cfg = config();
     const alojamiento = unitPrice * nights;
@@ -109,7 +139,6 @@ const Alojamiento = (() => {
     return { alojamiento, servicios, serviciosSubtotal, descuentos, totalDescuentos, total: Math.max(0, alojamiento + serviciosSubtotal - totalDescuentos) };
   }
 
-  // Etiquetas de promociones activas para la ficha pública.
   function promoBadges() {
     const cfg = config();
     const badges = [];
@@ -119,129 +148,144 @@ const Alojamiento = (() => {
     return badges;
   }
 
-  // ---------- Fotos (en este navegador) ----------
-  function listPhotos() {
-    try { return JSON.parse(localStorage.getItem(PHOTOS_KEY) || "[]"); } catch { return []; }
-  }
-
-  function savePhotos(photos) {
-    localStorage.setItem(PHOTOS_KEY, JSON.stringify(photos));
-  }
-
-  // Reduce la imagen a 1200 px como máximo para que quepa en el almacenamiento del navegador.
-  function resize(file) {
-    return new Promise((resolve, reject) => {
-      const reader = new FileReader();
-      reader.onerror = () => reject(new Error("No se pudo leer el archivo."));
-      reader.onload = () => {
-        const img = new Image();
-        img.onerror = () => reject(new Error("El archivo no es una imagen válida."));
-        img.onload = () => {
-          const scale = Math.min(1, 1200 / Math.max(img.width, img.height));
-          const canvas = document.createElement("canvas");
-          canvas.width = Math.round(img.width * scale);
-          canvas.height = Math.round(img.height * scale);
-          canvas.getContext("2d").drawImage(img, 0, 0, canvas.width, canvas.height);
-          resolve(canvas.toDataURL("image/jpeg", 0.78));
-        };
-        img.src = reader.result;
-      };
-      reader.readAsDataURL(file);
-    });
-  }
-
-  async function addPhotos(files) {
-    const photos = listPhotos();
-    const errors = [];
-    for (const file of files) {
-      if (photos.length >= MAX_PHOTOS) { errors.push(`Máximo ${MAX_PHOTOS} fotos.`); break; }
-      if (!FORMATS.includes(file.type)) { errors.push(`${file.name}: use JPG, PNG o WebP.`); continue; }
-      if (file.size > MAX_FILE_MB * 1024 * 1024) { errors.push(`${file.name}: supera ${MAX_FILE_MB} MB.`); continue; }
-      try { photos.push(await resize(file)); } catch (error) { errors.push(`${file.name}: ${error.message}`); }
-    }
-    try {
-      savePhotos(photos);
-    } catch {
-      return { ok: false, errors: ["El navegador no tiene espacio para más fotos. Elimine alguna e intente de nuevo."] };
-    }
-    return { ok: true, errors };
-  }
-
-  function photoAction(kind, index) {
-    const photos = listPhotos();
-    if (index < 0 || index >= photos.length) return;
-    if (kind === "borrar") photos.splice(index, 1);
-    if (kind === "principal") photos.unshift(...photos.splice(index, 1));
-    if (kind === "izquierda" && index > 0) [photos[index - 1], photos[index]] = [photos[index], photos[index - 1]];
-    if (kind === "derecha" && index < photos.length - 1) [photos[index + 1], photos[index]] = [photos[index], photos[index + 1]];
-    savePhotos(photos);
-  }
-
   // ---------- Panel del socio ----------
-  function renderOwnerListing(cabin) {
-    const cfg = config();
-    const photos = listPhotos();
+
+  // Administrador de una galería: cargar, elegir principal, ordenar y borrar.
+  function renderGalleryManager(key, max, title, hint) {
+    const photos = Fotos.list(key);
+    return `<div class="gallery-manager" data-galeria="${key}" data-max="${max}">
+      <div class="gallery-manager-head"><div><h3>${title}</h3><p>${hint}</p></div>
+        <label class="secondary-button photo-upload">${icon(max === 1 ? "add_a_photo" : "add_photo_alternate")}${max === 1 && photos.length ? "Cambiar foto" : "Cargar fotos"}<input type="file" accept="image/jpeg,image/png,image/webp" ${max > 1 ? "multiple" : ""} data-galeria-input="${key}" hidden></label></div>
+      ${photos.length ? `<div class="photo-grid ${max === 1 ? "is-cover" : ""}">${photos.map((src, index) => `<figure class="photo-item">${index === 0 && max > 1 ? `<span class="photo-main">Principal</span>` : ""}<img src="${src}" alt="Foto ${index + 1}">
+        <figcaption>${index > 0 ? `<button type="button" data-foto="principal" data-key="${key}" data-index="${index}" title="Usar como principal">${icon("star")}</button><button type="button" data-foto="izquierda" data-key="${key}" data-index="${index}" title="Mover antes">${icon("chevron_left")}</button>` : ""}${index < photos.length - 1 ? `<button type="button" data-foto="derecha" data-key="${key}" data-index="${index}" title="Mover después">${icon("chevron_right")}</button>` : ""}<button type="button" data-foto="borrar" data-key="${key}" data-index="${index}" title="Eliminar">${icon("delete")}</button></figcaption></figure>`).join("")}</div>`
+        : `<p class="photo-empty">${icon("photo_library")}Todavía no hay fotos. Se muestra una ilustración de ejemplo.</p>`}
+      ${max > 1 ? `<p class="photo-count">${photos.length} de ${max} fotos</p>` : ""}
+    </div>`;
+  }
+
+  function renderPromos(cfg) {
+    return `<div class="promo-row"><label class="toggle-row"><input type="checkbox" name="promo-activa" ${cfg.promo.activa ? "checked" : ""}><span>Promoción en la tarifa por noche</span></label>
+        <div class="promo-fields"><div class="input-stack"><label for="promo-nombre">Nombre</label><input id="promo-nombre" name="promo-nombre" maxlength="40" value="${escapeHtml(cfg.promo.nombre)}"></div><div class="input-stack"><label for="promo-pct">Descuento %</label><input id="promo-pct" name="promo-pct" type="number" min="0" max="80" value="${cfg.promo.pct}"></div></div></div>
+      <div class="promo-row"><label class="toggle-row"><input type="checkbox" name="noches-activa" ${cfg.noches.activa ? "checked" : ""}><span>Descuento por estadía larga</span></label>
+        <div class="promo-fields"><div class="input-stack"><label for="noches-min">Desde (noches)</label><input id="noches-min" name="noches-min" type="number" min="2" max="30" value="${cfg.noches.min}"></div><div class="input-stack"><label for="noches-pct">Descuento %</label><input id="noches-pct" name="noches-pct" type="number" min="0" max="80" value="${cfg.noches.pct}"></div></div></div>
+      <div class="promo-row"><label class="toggle-row"><input type="checkbox" name="paquete-activa" ${cfg.paquete.activa ? "checked" : ""}><span>Descuento por paquete de servicios</span></label>
+        <div class="promo-fields"><div class="input-stack"><label for="paquete-min">Desde (servicios)</label><input id="paquete-min" name="paquete-min" type="number" min="2" max="10" value="${cfg.paquete.min}"></div><div class="input-stack"><label for="paquete-pct">Descuento % en servicios</label><input id="paquete-pct" name="paquete-pct" type="number" min="0" max="80" value="${cfg.paquete.pct}"></div></div></div>`;
+  }
+
+  function renderUnitEditor(cfg) {
+    const editing = state.editingUnit;
+    if (!editing) return "";
+    const unit = cfg.unidades.find((item) => item.id === editing.id) || { id: editing.id, nombre: "", huespedes: 2, dormitorios: 1, camas: "", precio: 30000, descripcion: "", comodidades: ["wifi", "ducha", "ropa", "parqueo"] };
     const grupos = [...new Set(COMODIDADES.map((item) => item.grupo))];
-    const ofrecidos = new Map(cfg.servicios.map((item) => [item.id, item.precio]));
-    return `<h2 class="owner-subtitle" id="mi-alojamiento">Mi alojamiento</h2>
-    <form class="listing-form" id="listing-form">
-      <section class="form-card"><h2>Precio por noche</h2><p class="page-subtitle">Tarifa de referencia en colones. El huésped la ve al reservar.</p>
-        <div class="price-grid">${cabin.units.map((unit) => `<div class="input-stack"><label for="precio-${unit.id}">${escapeHtml(unit.name)}</label><input id="precio-${unit.id}" name="precio-${unit.id}" type="number" min="1000" max="2000000" step="500" value="${Number(cfg.precios[unit.id] || unit.price)}" required></div>`).join("")}</div>
-      </section>
-
-      <section class="form-card"><h2>Promociones y descuentos</h2><p class="page-subtitle">Se aplican solos en el resumen de precio del huésped.</p>
-        <div class="promo-row"><label class="toggle-row"><input type="checkbox" name="promo-activa" ${cfg.promo.activa ? "checked" : ""}><span>Promoción en la tarifa por noche</span></label>
-          <div class="promo-fields"><div class="input-stack"><label for="promo-nombre">Nombre</label><input id="promo-nombre" name="promo-nombre" maxlength="40" value="${escapeHtml(cfg.promo.nombre)}"></div><div class="input-stack"><label for="promo-pct">Descuento %</label><input id="promo-pct" name="promo-pct" type="number" min="0" max="80" value="${cfg.promo.pct}"></div></div></div>
-        <div class="promo-row"><label class="toggle-row"><input type="checkbox" name="noches-activa" ${cfg.noches.activa ? "checked" : ""}><span>Descuento por estadía larga</span></label>
-          <div class="promo-fields"><div class="input-stack"><label for="noches-min">Desde (noches)</label><input id="noches-min" name="noches-min" type="number" min="2" max="30" value="${cfg.noches.min}"></div><div class="input-stack"><label for="noches-pct">Descuento %</label><input id="noches-pct" name="noches-pct" type="number" min="0" max="80" value="${cfg.noches.pct}"></div></div></div>
-        <div class="promo-row"><label class="toggle-row"><input type="checkbox" name="paquete-activa" ${cfg.paquete.activa ? "checked" : ""}><span>Descuento por paquete de servicios</span></label>
-          <div class="promo-fields"><div class="input-stack"><label for="paquete-min">Desde (servicios)</label><input id="paquete-min" name="paquete-min" type="number" min="2" max="10" value="${cfg.paquete.min}"></div><div class="input-stack"><label for="paquete-pct">Descuento % en servicios</label><input id="paquete-pct" name="paquete-pct" type="number" min="0" max="80" value="${cfg.paquete.pct}"></div></div></div>
-      </section>
-
-      <section class="form-card"><h2>Comodidades</h2><p class="page-subtitle">Marque lo que incluye su alojamiento. Se muestra en "Lo que ofrece".</p>
-        ${grupos.map((grupo) => `<h3 class="amenity-group">${grupo}</h3><div class="amenity-grid">${COMODIDADES.filter((item) => item.grupo === grupo).map((item) => `<label class="amenity-option"><input type="checkbox" name="comodidad" value="${item.id}" ${cfg.comodidades.includes(item.id) ? "checked" : ""}>${icon(item.icon)}<span>${item.label}</span></label>`).join("")}</div>`).join("")}
-      </section>
-
-      <section class="form-card"><h2>Servicios adicionales</h2><p class="page-subtitle">Elija de la lista los que ofrece y póngales precio. El huésped puede agregarlos a su reserva.</p>
-        <div class="service-catalog">${SERVICIOS.map((item) => `<div class="catalog-row"><label class="catalog-check"><input type="checkbox" name="servicio" value="${item.id}" ${ofrecidos.has(item.id) ? "checked" : ""}>${icon(item.icon)}<span><strong>${item.name}</strong><small>${item.detail}</small></span></label>
-          <div class="catalog-price"><input aria-label="Precio de ${item.name}" name="precio-servicio-${item.id}" type="number" min="0" max="500000" step="500" value="${Number(ofrecidos.get(item.id) || 0) || ""}" placeholder="₡"><small>${UNIDADES[item.unidad]}</small></div></div>`).join("")}</div>
-      </section>
-      <div class="listing-save"><button class="primary-button" type="submit">${icon("save")}Guardar mi alojamiento</button><span>Se publica al instante para todos los huéspedes.</span></div>
-    </form>
-
-    <section class="form-card photo-card"><h2>Fotos del alojamiento</h2><p class="page-subtitle">JPG, PNG o WebP, hasta ${MAX_FILE_MB} MB cada una y ${MAX_PHOTOS} en total. La primera es la foto principal.</p>
-      <label class="secondary-button photo-upload">${icon("add_photo_alternate")}Cargar fotos<input id="photo-input" type="file" accept="image/jpeg,image/png,image/webp" multiple hidden></label>
-      ${photos.length ? `<div class="photo-grid">${photos.map((src, index) => `<figure class="photo-item">${index === 0 ? `<span class="photo-main">Principal</span>` : ""}<img src="${src}" alt="Foto ${index + 1} del alojamiento">
-        <figcaption>${index > 0 ? `<button type="button" data-foto="principal" data-index="${index}" title="Usar como principal">${icon("star")}</button><button type="button" data-foto="izquierda" data-index="${index}" title="Mover antes">${icon("chevron_left")}</button>` : ""}${index < photos.length - 1 ? `<button type="button" data-foto="derecha" data-index="${index}" title="Mover después">${icon("chevron_right")}</button>` : ""}<button type="button" data-foto="borrar" data-index="${index}" title="Eliminar">${icon("delete")}</button></figcaption></figure>`).join("")}</div>` : `<p class="photo-empty">${icon("photo_library")}Todavía no hay fotos. Se muestran ilustraciones de ejemplo.</p>`}
-      <p class="prototype-note">Demostración: las fotos se guardan en el almacenamiento de este navegador. En la plataforma real se guardan en Amazon S3 (RF-AL-03).</p>
+    return `<section class="form-card unit-editor" id="editor-cabana">
+      <div class="unit-editor-head"><h2>${editing.nueva ? "Nueva cabaña" : `Editar ${escapeHtml(unit.nombre)}`}</h2><button class="ghost-button" type="button" data-unidad-accion="cancelar">${icon("close")}Cerrar</button></div>
+      <form class="unit-form" id="unit-form" data-id="${unit.id}" novalidate>
+        <div class="unit-fields">
+          <div class="input-stack wide"><label for="u-nombre">Nombre de la cabaña</label><input id="u-nombre" name="nombre" maxlength="50" value="${escapeHtml(unit.nombre)}" placeholder="Ej. Cabina del Volcán" required></div>
+          <div class="input-stack"><label for="u-precio">Precio por noche (₡)</label><input id="u-precio" name="precio" type="number" min="1000" max="2000000" step="500" value="${Number(unit.precio)}" required></div>
+          <div class="input-stack"><label for="u-huespedes">Huéspedes</label><input id="u-huespedes" name="huespedes" type="number" min="1" max="20" value="${Number(unit.huespedes)}" required></div>
+          <div class="input-stack"><label for="u-dormitorios">Dormitorios</label><input id="u-dormitorios" name="dormitorios" type="number" min="1" max="10" value="${Number(unit.dormitorios)}" required></div>
+          <div class="input-stack wide"><label for="u-camas">Camas</label><input id="u-camas" name="camas" maxlength="80" value="${escapeHtml(unit.camas || "")}" placeholder="Ej. 1 cama king y 1 sofá cama"></div>
+          <div class="input-stack wide"><label for="u-descripcion">Descripción</label><textarea id="u-descripcion" name="descripcion" maxlength="400" placeholder="Lo que hace especial a esta cabaña">${escapeHtml(unit.descripcion || "")}</textarea></div>
+        </div>
+        <h3 class="editor-subtitle">Comodidades de esta cabaña</h3>
+        ${grupos.map((grupo) => `<h4 class="amenity-group">${grupo}</h4><div class="amenity-grid">${COMODIDADES.filter((item) => item.grupo === grupo).map((item) => `<label class="amenity-option"><input type="checkbox" name="comodidad" value="${item.id}" ${(unit.comodidades || []).includes(item.id) ? "checked" : ""}>${icon(item.icon)}<span>${item.label}</span></label>`).join("")}</div>`).join("")}
+      </form>
+      ${renderGalleryManager(unit.id, MAX_UNIT_PHOTOS, "Galería de la cabaña", `Hasta ${MAX_UNIT_PHOTOS} fotos (JPG, PNG o WebP, máx. ${Fotos.MAX_FILE_MB} MB). La principal se usa en la tarjeta.`)}
+      <div class="unit-editor-actions"><button class="primary-button" type="submit" form="unit-form">${icon("save")}Guardar cabaña</button>${editing.nueva ? "" : `<button class="ghost-button danger" type="button" data-unidad-accion="eliminar" data-id="${unit.id}">${icon("delete")}Eliminar cabaña</button>`}</div>
     </section>`;
   }
 
-  // Lee el formulario del socio y devuelve la ficha a guardar, o un error.
-  function readForm(form, cabin) {
+  function renderOwnerListing(cabin) {
+    const cfg = config();
+    const ofrecidos = new Map(cfg.servicios.map((item) => [item.id, item.precio]));
+    return `<h2 class="owner-subtitle" id="mis-cabanas">Mis cabañas</h2>
+    <p class="page-subtitle owner-note">Cada cabaña tiene su precio, capacidad, comodidades y galería. El huésped elige cuál reservar.</p>
+    <div class="unit-admin-grid">${cabin.units.map((unit) => `<article class="unit-admin-card ${state.editingUnit?.id === unit.id ? "is-editing" : ""}">
+        <img src="${unit.image}" alt="">
+        <div><h3>${escapeHtml(unit.name)}</h3><p>${unit.guests} huéspedes · ${unit.bedrooms} ${unit.bedrooms === 1 ? "dormitorio" : "dormitorios"}</p><p><strong>${formatCurrency(unit.price)}</strong> / noche · ${unit.photos.length} ${unit.photos.length === 1 ? "foto" : "fotos"}</p></div>
+        <button class="secondary-button" type="button" data-unidad="${unit.id}">${icon("edit")}Editar</button>
+      </article>`).join("")}
+      <button class="unit-add-card" type="button" data-unidad="nueva">${icon("add_home")}<strong>Agregar cabaña</strong><small>Nombre, precio, capacidad y fotos</small></button>
+    </div>
+    ${renderUnitEditor(cfg)}
+
+    <h2 class="owner-subtitle" id="mi-perfil">Mi perfil de socio</h2>
+    <p class="page-subtitle owner-note">Es la página que ven los huéspedes: portada, presentación, promociones y servicios adicionales.</p>
+    <section class="form-card">${renderGalleryManager("portada", 1, "Foto de portada", "Una foto horizontal que represente su alojamiento.")}</section>
+    <form class="listing-form" id="perfil-form" novalidate>
+      <section class="form-card"><h2>Presentación</h2><p class="page-subtitle">Se muestra en su perfil público.</p>
+        <div class="input-stack"><label for="perfil-descripcion">Descripción del alojamiento</label><textarea id="perfil-descripcion" name="descripcion" maxlength="600">${escapeHtml(cfg.descripcion)}</textarea></div>
+      </section>
+      <section class="form-card"><h2>Promociones y descuentos</h2><p class="page-subtitle">Se aplican solos en el resumen de precio del huésped.</p>${renderPromos(cfg)}</section>
+      <section class="form-card wide"><h2>Servicios adicionales</h2><p class="page-subtitle">Elija de la lista los que ofrece y póngales precio. El huésped puede agregarlos a su reserva.</p>
+        <div class="service-catalog">${SERVICIOS.map((item) => `<div class="catalog-row"><label class="catalog-check"><input type="checkbox" name="servicio" value="${item.id}" ${ofrecidos.has(item.id) ? "checked" : ""}>${icon(item.icon)}<span><strong>${item.name}</strong><small>${item.detail}</small></span></label>
+          <div class="catalog-price"><input aria-label="Precio de ${item.name}" name="precio-servicio-${item.id}" type="number" min="0" max="500000" step="500" value="${Number(ofrecidos.get(item.id) || 0) || ""}" placeholder="₡"><small>${UNIDADES[item.unidad]}</small></div></div>`).join("")}</div>
+      </section>
+      <div class="listing-save"><button class="primary-button" type="submit">${icon("save")}Guardar mi perfil</button><span>Se publica al instante para todos los huéspedes.</span></div>
+    </form>
+    <p class="prototype-note">Demostración: las fotos se guardan en este navegador (IndexedDB). En la plataforma real se guardan en Amazon S3 (RF-AL-03).</p>`;
+  }
+
+  // ---------- Lectura de formularios ----------
+  function pct(values, name) {
+    return Math.min(80, Math.max(0, Math.round(Number(values.get(name)) || 0)));
+  }
+
+  function readPerfil(form) {
     const values = new FormData(form);
-    const num = (name) => Number(values.get(name));
-    const precios = {};
-    for (const unit of cabin.units) {
-      const price = num(`precio-${unit.id}`);
-      if (!(price > 0)) return { error: `La tarifa de ${unit.name} debe ser mayor que cero.` };
-      precios[unit.id] = Math.round(price);
-    }
-    const servicios = values.getAll("servicio").map((id) => ({ id, precio: Math.round(num(`precio-servicio-${id}`)) }));
+    const servicios = values.getAll("servicio").map((id) => ({ id, precio: Math.round(Number(values.get(`precio-servicio-${id}`))) }));
     const sinPrecio = servicios.find((item) => !(item.precio > 0));
     if (sinPrecio) return { error: `Ponga un precio a "${servicio(sinPrecio.id).name}".` };
-    const pct = (name) => Math.min(80, Math.max(0, Math.round(num(name) || 0)));
+    const num = (name, min, fallback) => Math.max(min, Math.round(Number(values.get(name)) || fallback));
     return {
       data: {
-        precios,
-        comodidades: values.getAll("comodidad"),
+        descripcion: String(values.get("descripcion") || "").trim().slice(0, 600),
         servicios,
-        promo: { activa: values.get("promo-activa") === "on", nombre: String(values.get("promo-nombre") || "Promoción").trim().slice(0, 40), pct: pct("promo-pct") },
-        noches: { activa: values.get("noches-activa") === "on", min: Math.max(2, Math.round(num("noches-min") || 3)), pct: pct("noches-pct") },
-        paquete: { activa: values.get("paquete-activa") === "on", min: Math.max(2, Math.round(num("paquete-min") || 2)), pct: pct("paquete-pct") },
+        promo: { activa: values.get("promo-activa") === "on", nombre: String(values.get("promo-nombre") || "Promoción").trim().slice(0, 40), pct: pct(values, "promo-pct") },
+        noches: { activa: values.get("noches-activa") === "on", min: num("noches-min", 2, 3), pct: pct(values, "noches-pct") },
+        paquete: { activa: values.get("paquete-activa") === "on", min: num("paquete-min", 2, 2), pct: pct(values, "paquete-pct") },
       },
     };
   }
 
-  return { config, apply, quote, promoBadges, serviciosOfrecidos, listPhotos, addPhotos, photoAction, renderOwnerListing, readForm, UNIDADES };
+  function readUnit(form) {
+    const values = new FormData(form);
+    const nombre = String(values.get("nombre") || "").trim();
+    const precio = Math.round(Number(values.get("precio")));
+    const huespedes = Math.round(Number(values.get("huespedes")));
+    const dormitorios = Math.round(Number(values.get("dormitorios")));
+    if (nombre.length < 3) return { error: "Escriba el nombre de la cabaña." };
+    if (!(precio > 0)) return { error: "El precio por noche debe ser mayor que cero." };
+    if (!(huespedes >= 1 && huespedes <= 20)) return { error: "La cantidad de huéspedes debe estar entre 1 y 20." };
+    if (!(dormitorios >= 1 && dormitorios <= 10)) return { error: "Los dormitorios deben estar entre 1 y 10." };
+    return { data: { id: form.dataset.id, nombre, precio, huespedes, dormitorios, camas: String(values.get("camas") || "").trim().slice(0, 80), descripcion: String(values.get("descripcion") || "").trim().slice(0, 400), comodidades: values.getAll("comodidad") } };
+  }
+
+  // Guarda la ficha completa (perfil y cabañas) en Firebase.
+  function save(patch) {
+    const cfg = config();
+    const full = { descripcion: cfg.descripcion, unidades: cfg.unidades, servicios: cfg.servicios, promo: cfg.promo, noches: cfg.noches, paquete: cfg.paquete, ...patch };
+    return Store.saveSettings({ alojamiento: full });
+  }
+
+  function saveUnit(unit) {
+    const unidades = [...config().unidades];
+    const index = unidades.findIndex((item) => item.id === unit.id);
+    if (index >= 0) unidades[index] = unit;
+    else unidades.push(unit);
+    return save({ unidades });
+  }
+
+  function deleteUnit(id) {
+    const unidades = config().unidades.filter((item) => item.id !== id);
+    if (!unidades.length) return Promise.reject(new Error("Debe quedar al menos una cabaña."));
+    return save({ unidades }).then(() => Fotos.remove(id));
+  }
+
+  function newUnitId() {
+    return `c${Date.now().toString(36)}`;
+  }
+
+  return { config, apply, quote, promoBadges, serviciosOfrecidos, renderOwnerListing, renderGalleryManager, readPerfil, readUnit, save, saveUnit, deleteUnit, newUnitId, UNIDADES, MAX_UNIT_PHOTOS };
 })();

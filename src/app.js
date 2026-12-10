@@ -132,6 +132,8 @@ const state = {
   ownerServices: {},
   session: null,
   mode: "huesped",
+  editingUnit: null,
+  lightbox: null,
   authTab: "register",
   nextAfterLogin: "home",
   pendingReservation: null,
@@ -141,7 +143,7 @@ const state = {
   cancelNote: "",
 };
 
-const pageFiles = { home: "index.html", results: "resultados.html", detail: "cabina.html", booking: "solicitud.html", auth: "ingresar.html", reservations: "reservas.html", account: "cuenta.html", owner: "anfitrion.html", comingSoon: "proximamente.html" };
+const pageFiles = { home: "index.html", results: "resultados.html", detail: "cabina.html", unit: "unidad.html", booking: "solicitud.html", auth: "ingresar.html", reservations: "reservas.html", account: "cuenta.html", owner: "anfitrion.html", comingSoon: "proximamente.html" };
 
 function toDateInput(date) {
   return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
@@ -190,7 +192,8 @@ function navigate(screen, options = {}) {
   if (screen === "results") state.resultView = "both";
   if (options.updateUrl !== false) {
     const url = new URL(pageFiles[screen], window.location.href);
-    if (screen === "detail" || screen === "booking") url.searchParams.set("id", state.cabinId);
+    if (screen === "detail" || screen === "booking" || screen === "unit") url.searchParams.set("id", state.cabinId);
+    if (screen === "unit") url.searchParams.set("unidad", state.selectedUnitId);
     if (screen === "auth") url.searchParams.set("siguiente", state.nextAfterLogin);
     try {
       history.pushState(null, "", url);
@@ -338,7 +341,7 @@ function renderBooking() {
     <button class="back-link" type="button" data-route="detail">${icon("arrow_back")}Volver al alojamiento</button>
     <div class="booking-head"><h1>Solicitud de reserva</h1><p>${cabin.name} · ${cabin.location}</p></div>
     <div class="booking-layout"><form class="booking-form" id="booking-form">
-      <section class="form-card"><h2>1. Seleccione su unidad</h2>${cabin.units.map((item) => `<label class="unit-option"><input type="radio" name="unit" value="${item.id}" ${item.id === unit.id ? "checked" : ""}><span class="unit-option-main"><strong>${item.name}</strong><small>Hasta ${item.guests} personas · ${item.info}</small></span><span class="unit-option-price">${formatCurrency(item.price)}<small>por noche</small></span></label>`).join("")}</section>
+      <section class="form-card"><h2>1. Seleccione su unidad</h2>${cabin.units.map((item) => `<label class="unit-option"><input type="radio" name="unit" value="${item.id}" ${item.id === unit.id ? "checked" : ""}><img class="unit-option-photo" src="${item.image}" alt=""><span class="unit-option-main"><strong>${item.name}</strong><small>Hasta ${item.guests} personas · ${item.info}</small></span><span class="unit-option-price">${formatCurrency(item.price)}<small>por noche</small></span></label>`).join("")}</section>
       <section class="form-card"><h2>2. Elija sus fechas</h2><div class="booking-dates"><div class="input-stack"><label for="booking-checkin">Llegada</label><input id="booking-checkin" name="checkin" type="date" min="${toDateInput(today)}" value="${state.checkIn}" required></div><div class="input-stack"><label for="booking-checkout">Salida</label><input id="booking-checkout" name="checkout" type="date" min="${toDateInput(addDays(today, 1))}" value="${state.checkOut}" required></div></div><div class="availability" id="availability">${Solicitudes.renderAvailability(cabin.id, unit.id, state.checkIn, state.checkOut)}</div></section>
       <section class="form-card"><h2>3. ¿Cuántas personas viajan?</h2>
         ${renderStepper("adults", "Adultos", "Mayores de 12 años", state.adults, 1, unit.guests)}
@@ -414,6 +417,7 @@ function render() {
     home: renderHome,
     results: renderResults,
     detail: renderDetail,
+    unit: renderUnit,
     booking: renderBooking,
     auth: renderAuth,
     reservations: renderReservations,
@@ -422,7 +426,7 @@ function render() {
     comingSoon: renderComingSoon,
     notFound: () => `<div class="page-shell"><div class="empty-state"><h1>No encontramos esta cabaña</h1><p>El enlace no corresponde a un alojamiento de demostración.</p><button class="primary-button" type="button" data-route="home">Explorar cabinas</button></div></div>`,
   };
-  const titles = { home: "Explorar cabinas", results: "Resultados", detail: getCabin().name, booking: "Solicitud de reserva", auth: "Ingresar", reservations: "Mis reservas", account: "Mi cuenta", owner: "Panel del socio", comingSoon: "Próximamente", notFound: "Cabina no encontrada" };
+  const titles = { home: "Explorar cabinas", results: "Resultados", detail: getCabin().name, unit: `${getSelectedUnit().name} · ${getCabin().name}`, booking: "Solicitud de reserva", auth: "Ingresar", reservations: "Mis reservas", account: "Mi cuenta", owner: "Panel del socio", comingSoon: "Próximamente", notFound: "Cabina no encontrada" };
   document.title = `${titles[state.screen] || "TuCabinaCR"} — TuCabinaCR`;
   app.innerHTML = (screens[state.screen] || renderHome)();
   updateNavigation();
@@ -438,7 +442,7 @@ function updateNavigation() {
     const mobile = item.closest(".mobile-nav");
     item.textContent = mode === "socio" ? (mobile ? "Huésped" : "Cambiar a modo huésped") : (mobile ? "Socio" : "Cambiar a modo socio");
   });
-  const route = ["results", "detail", "booking", "home"].includes(state.screen) ? "home" : state.screen;
+  const route = ["results", "detail", "unit", "booking", "home"].includes(state.screen) ? "home" : state.screen;
   document.querySelectorAll("[data-route]").forEach((item) => {
     item.classList.toggle("active", item.dataset.route === route);
   });
@@ -643,13 +647,14 @@ function showCurrentPage() {
   const filename = location.pathname.split("/").pop() || "index.html";
   const screen = Object.keys(pageFiles).find((key) => pageFiles[key] === filename) || "home";
   const params = new URLSearchParams(location.search);
-  if (screen === "detail" || screen === "booking") {
+  if (screen === "detail" || screen === "booking" || screen === "unit") {
     const id = params.get("id") || state.cabinId;
     if (!cabins.some((cabin) => cabin.id === id)) {
       navigate("notFound", { updateUrl: false, scroll: false });
       return;
     }
     state.cabinId = id;
+    if (screen === "unit" && params.get("unidad")) state.selectedUnitId = params.get("unidad");
   }
   if (screen === "auth") {
     const next = params.get("siguiente");
@@ -802,12 +807,53 @@ document.addEventListener("click", (event) => {
     return;
   }
 
+  const unitTile = event.target.closest("[data-unit]");
+  if (unitTile) {
+    state.selectedUnitId = unitTile.dataset.unit;
+    navigate("unit");
+    return;
+  }
+
+  const lightboxOpen = event.target.closest("[data-lightbox]");
+  if (lightboxOpen) {
+    openLightbox(Number(lightboxOpen.dataset.lightbox));
+    return;
+  }
+  const lightboxNav = event.target.closest("[data-lightbox-nav]");
+  if (lightboxNav) {
+    if (lightboxNav.dataset.lightboxNav === "close") closeLightbox();
+    else moveLightbox(Number(lightboxNav.dataset.lightboxNav));
+    return;
+  }
+  const lightboxGo = event.target.closest("[data-lightbox-go]");
+  if (lightboxGo) {
+    state.lightbox.index = Number(lightboxGo.dataset.lightboxGo);
+    renderLightbox();
+    return;
+  }
+  if (event.target.id === "lightbox") {
+    closeLightbox();
+    return;
+  }
+
   const photo = event.target.closest("[data-foto]");
   if (photo) {
-    Alojamiento.photoAction(photo.dataset.foto, Number(photo.dataset.index));
-    Alojamiento.apply(getCabin("roble"));
+    Fotos.action(photo.dataset.key, photo.dataset.foto, Number(photo.dataset.index)).then(() => refreshGallery(photo.dataset.key));
+    return;
+  }
+
+  const unitEdit = event.target.closest("[data-unidad]");
+  if (unitEdit && state.session?.role === "owner") {
+    if (state.editingUnit?.nueva) Fotos.remove(state.editingUnit.id);
+    state.editingUnit = unitEdit.dataset.unidad === "nueva" ? { id: Alojamiento.newUnitId(), nueva: true } : { id: unitEdit.dataset.unidad };
     render();
-    document.querySelector(".photo-card")?.scrollIntoView({ block: "center" });
+    document.querySelector("#editor-cabana")?.scrollIntoView({ behavior: "smooth", block: "start" });
+    return;
+  }
+
+  const unitAction = event.target.closest("[data-unidad-accion]");
+  if (unitAction && state.session?.role === "owner") {
+    handleUnitAction(unitAction);
     return;
   }
 
@@ -828,6 +874,11 @@ document.addEventListener("click", (event) => {
       break;
     case "book":
       state.selectedUnitId = getCabin().units[0].id;
+      state.pendingReservation = null;
+      navigate("booking");
+      break;
+    case "book-unit":
+      state.selectedUnitId = action.dataset.id;
       state.pendingReservation = null;
       navigate("booking");
       break;
@@ -940,17 +991,37 @@ document.addEventListener("submit", (event) => {
     return;
   }
 
-  if (event.target.id === "listing-form") {
+  if (event.target.id === "perfil-form") {
     event.preventDefault();
     if (state.session?.role !== "owner") return;
-    const result = Alojamiento.readForm(event.target, getCabin("roble"));
+    const result = Alojamiento.readPerfil(event.target);
     if (result.error) return toast(result.error);
-    const button = event.target.querySelector('[type="submit"]');
+    const form = event.target;
+    const button = form.querySelector('[type="submit"]');
     button.disabled = true;
-    Store.saveSettings({ alojamiento: result.data })
-      .then(() => { delete event.target.dataset.dirty; toast("Alojamiento actualizado: los huéspedes ya ven los cambios."); })
-      .catch(() => toast("No se pudo guardar el alojamiento. Revise la conexión."))
+    Alojamiento.save(result.data)
+      .then(() => { delete form.dataset.dirty; toast("Perfil actualizado: los huéspedes ya ven los cambios."); })
+      .catch(() => toast("No se pudo guardar el perfil. Revise la conexión."))
       .finally(() => { button.disabled = false; });
+    return;
+  }
+
+  if (event.target.id === "unit-form") {
+    event.preventDefault();
+    if (state.session?.role !== "owner") return;
+    const result = Alojamiento.readUnit(event.target);
+    if (result.error) return toast(result.error);
+    const nueva = state.editingUnit?.nueva;
+    document.querySelectorAll('[form="unit-form"]').forEach((button) => { button.disabled = true; });
+    Alojamiento.saveUnit(result.data)
+      .then(() => {
+        state.editingUnit = null;
+        Alojamiento.apply(getCabin("roble"));
+        render();
+        document.querySelector("#mis-cabanas")?.scrollIntoView({ block: "start" });
+        toast(nueva ? `Cabaña "${escapeHtml(result.data.nombre)}" agregada.` : `Cabaña "${escapeHtml(result.data.nombre)}" actualizada.`);
+      })
+      .catch(() => { toast("No se pudo guardar la cabaña. Revise la conexión."); document.querySelectorAll('[form="unit-form"]').forEach((button) => { button.disabled = false; }); });
     return;
   }
 });
@@ -977,26 +1048,71 @@ document.addEventListener("change", (event) => {
     render();
     window.scrollTo(0, y);
   }
-  if (event.target.id === "photo-input" && event.target.files.length) {
-    Alojamiento.addPhotos([...event.target.files]).then((result) => {
-      Alojamiento.apply(getCabin("roble"));
-      render();
-      document.querySelector(".photo-card")?.scrollIntoView({ block: "center" });
-      toast(result.errors.length ? result.errors.join(" ") : "Fotos cargadas. Ya se ven en la ficha del alojamiento.");
+  if (event.target.matches("[data-galeria-input]") && event.target.files.length) {
+    const key = event.target.dataset.galeriaInput;
+    const max = Number(event.target.closest("[data-galeria]").dataset.max);
+    const files = [...event.target.files];
+    toast("Cargando fotos…");
+    Fotos.add(key, files, max).then((result) => {
+      refreshGallery(key);
+      toast(result.errors.length ? result.errors.join(" ") : (max === 1 ? "Portada actualizada." : "Fotos cargadas en la galería."));
     });
   }
 });
 
 // Marca la ficha con cambios sin guardar para no perderlos si llega una solicitud.
 document.addEventListener("input", (event) => {
-  const form = event.target.closest("#listing-form");
+  const form = event.target.closest("#perfil-form, #unit-form");
   if (form) form.dataset.dirty = "1";
 });
+
+// Vuelve a dibujar solo una galería del panel, sin perder lo escrito en los formularios.
+function refreshGallery(key) {
+  Alojamiento.apply(getCabin("roble"));
+  const box = document.querySelector(`[data-galeria="${key}"]`);
+  if (!box) return render();
+  const max = Number(box.dataset.max);
+  const head = box.querySelector(".gallery-manager-head");
+  box.outerHTML = Alojamiento.renderGalleryManager(key, max, head.querySelector("h3").textContent, head.querySelector("p").textContent);
+}
+
+async function handleUnitAction(button) {
+  const kind = button.dataset.unidadAccion;
+  if (kind === "cancelar") {
+    if (state.editingUnit?.nueva) await Fotos.remove(state.editingUnit.id);
+    state.editingUnit = null;
+    render();
+    document.querySelector("#mis-cabanas")?.scrollIntoView({ block: "start" });
+    return;
+  }
+  if (kind === "eliminar") {
+    const id = button.dataset.id;
+    const unit = getCabin("roble").units.find((item) => item.id === id);
+    const activas = Store.all().filter((item) => item.cabinId === "roble" && item.unitId === id && ["nueva", "contactada", "confirmada"].includes(item.status));
+    if (activas.length) return toast(`No se puede eliminar: ${unit.name} tiene ${activas.length} ${activas.length === 1 ? "solicitud activa" : "solicitudes activas"}.`);
+    if (!window.confirm(`¿Eliminar ${unit.name} y sus fotos? Los huéspedes dejarán de verla.`)) return;
+    try {
+      await Alojamiento.deleteUnit(id);
+      state.editingUnit = null;
+      Alojamiento.apply(getCabin("roble"));
+      render();
+      toast(`${escapeHtml(unit.name)} se eliminó.`);
+    } catch (error) {
+      toast(escapeHtml(error.message));
+    }
+  }
+}
 
 document.addEventListener("keydown", (event) => {
   if ((event.key === "Enter" || event.key === " ") && event.target.matches(".stay-card, .result-card")) {
     event.preventDefault();
     openCabin(event.target.dataset.cabin);
+  }
+  if (state.lightbox) {
+    if (event.key === "ArrowRight") moveLightbox(1);
+    if (event.key === "ArrowLeft") moveLightbox(-1);
+    if (event.key === "Escape") closeLightbox();
+    return;
   }
   if (event.key === "Escape") closeModal();
 });
@@ -1006,13 +1122,26 @@ window.addEventListener("resize", () => {
   if (state.screen === "detail") detailMapInstance?.invalidateSize();
 });
 
+let touchStartX = null;
+document.addEventListener("touchstart", (event) => { if (event.target.closest("#lightbox")) touchStartX = event.touches[0].clientX; }, { passive: true });
+document.addEventListener("touchend", (event) => {
+  if (touchStartX === null || !state.lightbox) return;
+  const delta = event.changedTouches[0].clientX - touchStartX;
+  touchStartX = null;
+  if (Math.abs(delta) > 40) moveLightbox(delta < 0 ? 1 : -1);
+});
+
 loadDemoState();
 loadDraft();
 Alojamiento.apply(getCabin("roble"));
+Fotos.load().then(() => {
+  Alojamiento.apply(getCabin("roble"));
+  if (!document.activeElement?.matches("input, textarea, select")) render();
+});
 Store.subscribe(() => {
   Alojamiento.apply(getCabin("roble"));
   const typing = document.activeElement?.matches("input, textarea, select");
-  if (["home", "detail", "booking", "account"].includes(state.screen) && !typing && !document.querySelector("#cancel-modal")) {
+  if (["home", "results", "detail", "unit", "booking", "account"].includes(state.screen) && !typing && !document.querySelector("#cancel-modal")) {
     const y = window.scrollY;
     if (state.screen === "booking") state.pendingReservation = collectBookingForm();
     render();

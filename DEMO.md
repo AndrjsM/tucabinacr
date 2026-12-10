@@ -61,14 +61,15 @@ La demo cuenta tres historias: **cómo se registran**, **qué puede hacer el soc
 
 **B. Qué puede hacer el socio (antes de que lleguen las solicitudes)**
 1. En **Ajustes de la demostración**, escriba el correo y el WhatsApp de quien hace de socio → **Guardar ajustes**.
-2. En **Mi alojamiento**: cambie el **precio por noche**, active una **promoción** (por ejemplo 10 %), el **descuento por estadía larga** y el **descuento por paquete de servicios**.
-3. Marque **comodidades** de la lista (cargador 220 V para carro eléctrico, pet friendly, ducha con agua caliente…) y elija **servicios adicionales** con su precio. Todo es de listas cerradas, como pide el alcance (ALO-06).
-4. **Cargue fotos** y elija la principal. → **Guardar mi alojamiento**: los huéspedes ven los cambios al instante.
+2. En **Mis cabañas**: edite una cabaña (nombre, precio por noche, huéspedes, dormitorios, camas, descripción y comodidades como cargador 220 V, pet friendly o ducha con agua caliente) y cargue su **galería de fotos**. Con **Agregar cabaña** crea una nueva.
+3. En **Mi perfil**: cargue la **foto de portada**, escriba la presentación, active **promociones** (temporada, estadía larga, paquete de servicios) y elija los **servicios adicionales** con su precio. Todo sale de listas cerradas, como pide el alcance (ALO-06).
+4. **Ver mi perfil público** muestra lo que ve el huésped.
 
 **C. Qué puede hacer el huésped**
-1. Entra a Cabinas El Roble: ve fotos, comodidades, servicios y promociones.
-2. Elige unidad, noches en el calendario y **agrega servicios**: el resumen muestra cada servicio y los descuentos aplicados.
-3. Envía la solicitud y la sigue en **Mis reservas**, que cambia sola.
+1. Entra al perfil de Cabinas El Roble: portada, presentación, promociones, servicios y sus cabañas.
+2. Abre cada cabaña por separado: galería completa (se amplía y se recorre con flechas o deslizando), comodidades y precio. Puede consultar al socio por WhatsApp.
+3. Toca **Solicitar esta cabaña**, elige noches en el calendario y **agrega servicios**: el resumen muestra cada servicio y los descuentos aplicados.
+4. Envía la solicitud y la sigue en **Mis reservas**, que cambia sola.
 
 **D. El socio responde**
 1. La solicitud le llega al instante (y por correo) con los servicios y el total. **Contactar por WhatsApp** abre el mensaje listo.
@@ -80,4 +81,4 @@ La demo cuenta tres historias: **cómo se registran**, **qué puede hacer el soc
 
 - **Real:** correos (con EmailJS), mensajes de WhatsApp (los envía el socio desde su teléfono con wa.me), datos compartidos (con Firebase), plazos de contacto (3 horas de día, hasta las 9:00 a. m. de noche) y de confirmación (12 horas).
 - **No incluido, como en el Piloto 1:** cobro en línea (el pago se acuerda directamente por WhatsApp), WhatsApp automático, buscador y mapa (Piloto 2).
-- **Simplificado para la demo:** el socio y el huésped entran sin contraseña; las fotos se guardan en el navegador del socio (en la plataforma real, en Amazon S3), así que solo se ven en ese navegador; los plazos vencidos se registran mientras el panel del socio está abierto; no hay notificaciones push.
+- **Simplificado para la demo:** el socio y el huésped entran sin contraseña; las fotos (portada y galerías) se guardan en el navegador del socio (IndexedDB; en la plataforma real, en Amazon S3), así que solo se ven en ese navegador; los plazos vencidos se registran mientras el panel del socio está abierto; no hay notificaciones push.

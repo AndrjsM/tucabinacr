@@ -305,7 +305,7 @@ const Solicitudes = (() => {
     processExpired();
     const modalOpen = document.querySelector("#cancel-modal");
     const typing = document.activeElement?.matches("input, textarea, select");
-    const editing = document.querySelector("#listing-form[data-dirty]");
+    const editing = document.querySelector("form[data-dirty]");
     if (["reservations", "owner"].includes(state.screen) && !modalOpen && !typing && !editing) {
       const y = window.scrollY;
       render();
