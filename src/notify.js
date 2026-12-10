@@ -52,7 +52,7 @@ const Notify = (() => {
     const extras = request.serviceNames?.length ? ` · Servicios: ${request.serviceNames.join(", ")}` : "";
     const total = request.total ? ` · Total estimado ₡${Number(request.total).toLocaleString("es-CR")}` : "";
     const detalle = `${request.unitName} · ${rango(request)} · ${personas}${extras}${total}`;
-    const socioNombre = socio.nombre || request.cabinName;
+    const socioNombre = (request.cabinId === "roble" && socio.nombre) || request.cabinName;
     const textos = {
       recibida: { para: "huesped", asunto: `Recibimos su solicitud en ${socioNombre}`, titulo: "¡Recibimos su solicitud!", mensaje: `Apartamos estas fechas mientras ${socioNombre} le contacta por WhatsApp. Su reserva queda confirmada cuando ${socioNombre} la acepte.`, enlace: enlaceReservas() },
       nueva: { para: "socio", asunto: `Tiene una solicitud nueva de ${request.guestName}`, titulo: "Tiene una solicitud nueva", mensaje: `${request.guestName} quiere reservar. Contáctele por WhatsApp desde su panel antes de las ${hora(request.deadline)}`, enlace: enlaceSocio() },
@@ -97,7 +97,7 @@ const Notify = (() => {
   // Plantillas fijas de WhatsApp (propuesta de Nitza, módulo 5).
   function whatsappText(kind, request, socio) {
     const nombre = primerNombre(request);
-    const socioNombre = socio.nombre || request.cabinName;
+    const socioNombre = (request.cabinId === "roble" && socio.nombre) || request.cabinName;
     const personas = `${request.guests} ${request.guests === 1 ? "persona" : "personas"}`;
     const servicios = request.serviceNames && request.serviceNames.length ? ` También vimos su interés en ${request.serviceNames.join(", ")}.` : "";
     const textos = {

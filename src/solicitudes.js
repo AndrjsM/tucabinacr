@@ -122,8 +122,8 @@ const Solicitudes = (() => {
     const steps = ["Solicitud enviada", "El socio le contacta", "Reserva confirmada"];
     const active = { nueva: 0, contactada: 1, confirmada: 2, completada: 3 }[status];
     const messages = {
-      nueva: `Apartamos estas fechas mientras ${escapeHtml(socio.nombre || cabin.name)} le contacta por WhatsApp.`,
-      contactada: `${escapeHtml(socio.nombre || cabin.name)} ya le escribió por WhatsApp para coordinar los detalles y el pago.`,
+      nueva: `Apartamos estas fechas mientras ${escapeHtml(cabin.name)} le contacta por WhatsApp.`,
+      contactada: `${escapeHtml(cabin.name)} ya le escribió por WhatsApp para coordinar los detalles y el pago.`,
       confirmada: "¡Listo! Su reserva quedó confirmada.",
       completada: "Su estadía ya pasó. ¡Gracias por visitarnos!",
       rechazada: "Lamentablemente no podemos aceptar su reserva debido a la alta demanda de solicitudes. Agradecemos su interés.",
@@ -132,7 +132,7 @@ const Solicitudes = (() => {
     };
     const socioPhone = String(socio.whatsapp || "").replace(/\D/g, "").slice(-8);
     return `<article class="reservation-card"><div class="reservation-cover"><img src="${cabin.image}" alt=""><span class="reservation-location">${escapeHtml(cabin.location)}</span></div>
-      <div class="reservation-content"><div class="reservation-heading"><div><h2>${escapeHtml(socio.nombre || cabin.name)}</h2><p>${escapeHtml(request.unitName)} · ${request.guests} ${request.guests === 1 ? "persona" : "personas"}</p></div><span class="status-badge ${BADGE[status]}">${LABELS[status]}</span></div>
+      <div class="reservation-content"><div class="reservation-heading"><div><h2>${escapeHtml(cabin.name)}</h2><p>${escapeHtml(request.unitName)} · ${request.guests} ${request.guests === 1 ? "persona" : "personas"}</p></div><span class="status-badge ${BADGE[status]}">${LABELS[status]}</span></div>
         <div class="reservation-dates"><span>Fechas de estadía · ${request.nights} ${request.nights === 1 ? "noche" : "noches"}</span><strong>${formatDate(request.checkIn)} – ${formatDate(request.checkOut)}</strong></div>
         ${active !== undefined ? `<div class="timeline">${steps.map((step, index) => `<div class="timeline-step ${index < active ? "done" : ""} ${index === active ? "current" : ""}">${step}</div>`).join("")}</div>` : ""}
         ${serviceLines(request)}
@@ -143,7 +143,11 @@ const Solicitudes = (() => {
 
   // ---------- Bandeja del socio ----------
   function renderOwnerInbox() {
-    const all = Store.all();
+    const filtro = state.inboxCabin || "todos";
+    const all = Store.all().filter((item) => filtro === "todos" || item.cabinId === filtro);
+    const opciones = [["todos", "Todos los alojamientos"], ...cabins.map((cabin) => [cabin.id, cabin.name])]
+      .map(([id, name]) => `<option value="${id}" ${id === filtro ? "selected" : ""}>${escapeHtml(name)}</option>`).join("");
+    const filtroHtml = `<div class="input-stack inbox-filter"><label for="inbox-filter">Alojamiento</label><select id="inbox-filter">${opciones}</select><small class="field-hint">En la demostración, este panel recibe las solicitudes de todos los alojamientos.</small></div>`;
     const groups = [
       ["Por atender", all.filter((item) => ACTIVE.includes(effectiveStatus(item)))],
       ["Confirmadas", all.filter((item) => effectiveStatus(item) === "confirmada")],
@@ -154,7 +158,7 @@ const Solicitudes = (() => {
       : all.length
         ? groups.filter(([, items]) => items.length).map(([title, items]) => `<h3 class="inbox-group">${title} <span>${items.length}</span></h3>${items.map(renderOwnerCard).join("")}`).join("")
         : `<div class="empty-state inbox-empty">${icon("inbox")}<h2>No tiene solicitudes todavía</h2><p>Cuando un huésped solicite, le avisamos aquí al instante y por correo.</p></div>`;
-    return `<section class="form-card inbox-card"><div class="inbox-head"><h2>Solicitudes</h2><span class="live-dot">${Store.mode === "firebase" ? "En vivo" : "Solo este navegador"}</span></div>${body}</section>`;
+    return `<section class="form-card inbox-card"><div class="inbox-head"><h2>Solicitudes</h2><span class="live-dot">${Store.mode === "firebase" ? "En vivo" : "Solo este navegador"}</span></div>${filtroHtml}${body}</section>`;
   }
 
   function renderOwnerCard(original) {
@@ -183,7 +187,7 @@ const Solicitudes = (() => {
     return `<article class="inbox-item ${status}">
       <div class="inbox-item-head"><span class="status-badge ${BADGE[status]}">${LABELS[status]}</span>${timer}</div>
       <h3>${escapeHtml(request.guestName)}</h3>
-      <p>${escapeHtml(request.unitName)} · ${formatDate(request.checkIn)} al ${formatDate(request.checkOut)} · ${request.nights} ${request.nights === 1 ? "noche" : "noches"} · ${request.guests} ${request.guests === 1 ? "persona" : "personas"}</p>
+      <p><strong>${escapeHtml(request.cabinName || "")}</strong> · ${escapeHtml(request.unitName)} · ${formatDate(request.checkIn)} al ${formatDate(request.checkOut)} · ${request.nights} ${request.nights === 1 ? "noche" : "noches"} · ${request.guests} ${request.guests === 1 ? "persona" : "personas"}</p>
       <p>Total estimado <strong>${formatCurrency(request.total)}</strong> · ${escapeHtml(request.guestPhone)} · ${escapeHtml(request.guestEmail)}</p>
       ${serviceLines(request)}
       ${request.reason ? `<p>Motivo: ${escapeHtml(request.reason)}</p>` : ""}

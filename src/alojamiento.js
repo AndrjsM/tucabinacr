@@ -6,7 +6,6 @@
 // navegador del socio (Fotos, en IndexedDB).
 const Alojamiento = (() => {
   const MAX_UNIT_PHOTOS = 12;
-  const DEFAULT_IMAGES = ["src/images/cabin-forest.svg", "src/images/cabin-lake.svg", "src/images/cabin-coast.svg"];
 
   const COMODIDADES = [
     { id: "wifi", icon: "wifi", label: "Wi-Fi", grupo: "Lo básico" },
@@ -44,6 +43,10 @@ const Alojamiento = (() => {
     { id: "lavanderia", icon: "local_laundry_service", name: "Lavandería", detail: "Lavado y secado de una carga de ropa.", unidad: "estadia" },
     { id: "salida", icon: "schedule", name: "Salida tardía", detail: "Entrega de la cabina hasta las 2:00 p. m.", unidad: "estadia" },
     { id: "lena", icon: "local_fire_department", name: "Leña para fogata", detail: "Leña y encendido para una noche.", unidad: "estadia" },
+    { id: "surf", icon: "surfing", name: "Clase de surf", detail: "Tabla e instructor local por 2 horas.", unidad: "persona" },
+    { id: "snorkel", icon: "scuba_diving", name: "Tour de snorkel", detail: "Equipo y guía en el arrecife.", unidad: "persona" },
+    { id: "aves", icon: "flutter_dash", name: "Observación de aves", detail: "Guía local al amanecer para ver quetzales y otras aves.", unidad: "persona" },
+    { id: "cabalgata", icon: "nature_people", name: "Cabalgata", detail: "Paseo a caballo de 2 horas con guía.", unidad: "persona" },
   ];
 
   const UNIDADES = { persona: "por persona", estadia: "por estadía" };
@@ -85,12 +88,18 @@ const Alojamiento = (() => {
   function servicio(id) { return SERVICIOS.find((item) => item.id === id); }
   function amenityPairs(ids) { return ids.map(comodidad).filter(Boolean).map((item) => [item.icon, item.label]); }
 
-  function serviciosOfrecidos() {
-    return config().servicios.map((item) => ({ ...servicio(item.id), precio: Number(item.precio) || 0 })).filter((item) => item.id);
+  function serviciosOfrecidos(cfg = config()) {
+    return cfg.servicios.map((item) => ({ ...servicio(item.id), precio: Number(item.precio) || 0 })).filter((item) => item.id);
   }
 
-  function unitImage(unit, index) {
-    return Fotos.list(unit.id)[0] || DEFAULT_IMAGES[index % DEFAULT_IMAGES.length];
+  // Fotos de muestra de El Roble mientras el socio no cargue las suyas.
+  function samplePhotos(unitId) {
+    return (FOTOS_ROBLE[unitId] || FOTOS_ROBLE.otra).map(fotoUrl);
+  }
+
+  function unitPhotos(unitId) {
+    const own = Fotos.list(unitId);
+    return own.length ? own : samplePhotos(unitId);
   }
 
   // Copia la ficha del socio sobre Cabinas El Roble para que las demás pantallas la usen.
@@ -110,25 +119,54 @@ const Alojamiento = (() => {
       description: unit.descripcion || "",
       amenities: amenityPairs(unit.comodidades || []),
       info: [unit.camas, ...amenityPairs(unit.comodidades || []).slice(0, 2).map(([, label]) => label)].filter(Boolean).join(" · "),
-      image: unitImage(unit, index),
-      photos: Fotos.list(unit.id),
+      image: unitPhotos(unit.id)[0],
+      photos: unitPhotos(unit.id),
     }));
     cabin.price = Math.min(...cabin.units.map((unit) => unit.price));
     cabin.guests = Math.max(...cabin.units.map((unit) => unit.guests));
     const ids = [...new Set(cfg.unidades.flatMap((unit) => unit.comodidades || []))];
     cabin.amenities = amenityPairs(COMODIDADES.map((item) => item.id).filter((id) => ids.includes(id)));
     cabin.services = serviciosOfrecidos().map((item) => ({ icon: item.icon, name: item.name, detail: item.detail, price: `${formatCurrency(item.precio)} ${UNIDADES[item.unidad]}` }));
-    cabin.cover = Fotos.list("portada")[0] || null;
-    cabin.image = cabin.cover || cabin.units[0]?.image || DEFAULT_IMAGES[0];
+    cabin.cover = Fotos.list("portada")[0] || fotoUrl(FOTOS_ROBLE.portada);
+    cabin.image = cabin.cover;
   }
 
-  function quote({ unitPrice, nights, guests, serviceIds = [] }) {
-    const cfg = config();
+  // Oferta (servicios y promociones) de un alojamiento: la del socio para El
+  // Roble y la fija del catálogo para los demás.
+  const SIN_PROMOS = { promo: { ...DEFAULT.promo, activa: false }, noches: { ...DEFAULT.noches, activa: false }, paquete: { ...DEFAULT.paquete, activa: false } };
+  function ofertaDe(cabin) {
+    if (!cabin || cabin.id === "roble") return config();
+    const oferta = cabin.oferta || {};
+    return {
+      servicios: oferta.servicios || [],
+      promo: { ...SIN_PROMOS.promo, ...(oferta.promo || {}) },
+      noches: { ...SIN_PROMOS.noches, ...(oferta.noches || {}) },
+      paquete: { ...SIN_PROMOS.paquete, ...(oferta.paquete || {}) },
+    };
+  }
+
+  // Convierte un alojamiento del catálogo de muestra al formato de las pantallas.
+  function ficha(def) {
+    const units = def.unidades.map((unit) => {
+      const amenities = amenityPairs(unit.comodidades);
+      const photos = unit.fotos.map(fotoUrl);
+      return { id: unit.id, name: unit.name, guests: unit.guests, bedrooms: unit.bedrooms, beds: unit.beds, price: unit.price, description: unit.description, amenities,
+        info: [unit.beds, ...amenities.slice(0, 2).map(([, label]) => label)].join(" · "), image: photos[0], photos };
+    });
+    const ids = [...new Set(def.unidades.flatMap((unit) => unit.comodidades))];
+    const cabin = { ...def, units, cover: fotoUrl(def.portada), image: fotoUrl(def.portada),
+      price: Math.min(...units.map((unit) => unit.price)), guests: Math.max(...units.map((unit) => unit.guests)),
+      amenities: amenityPairs(COMODIDADES.map((item) => item.id).filter((id) => ids.includes(id))) };
+    cabin.services = serviciosOfrecidos(ofertaDe(cabin)).map((item) => ({ icon: item.icon, name: item.name, detail: item.detail, price: `${formatCurrency(item.precio)} ${UNIDADES[item.unidad]}` }));
+    return cabin;
+  }
+
+  function quote({ unitPrice, nights, guests, serviceIds = [] }, cfg = config()) {
     const alojamiento = unitPrice * nights;
     const descuentos = [];
     if (cfg.promo.activa && cfg.promo.pct > 0) descuentos.push({ label: `${cfg.promo.nombre || "Promoción"} (−${cfg.promo.pct}%)`, monto: Math.round(alojamiento * cfg.promo.pct / 100) });
     if (cfg.noches.activa && cfg.noches.pct > 0 && nights >= cfg.noches.min) descuentos.push({ label: `Estadía de ${cfg.noches.min}+ noches (−${cfg.noches.pct}%)`, monto: Math.round(alojamiento * cfg.noches.pct / 100) });
-    const ofrecidos = serviciosOfrecidos();
+    const ofrecidos = serviciosOfrecidos(cfg);
     const servicios = serviceIds.map((id) => ofrecidos.find((item) => item.id === id)).filter(Boolean).map((item) => ({
       id: item.id, name: item.name, monto: item.precio * (item.unidad === "persona" ? guests : 1),
       detalle: item.unidad === "persona" ? `${formatCurrency(item.precio)} × ${guests} ${guests === 1 ? "persona" : "personas"}` : UNIDADES[item.unidad],
@@ -139,8 +177,7 @@ const Alojamiento = (() => {
     return { alojamiento, servicios, serviciosSubtotal, descuentos, totalDescuentos, total: Math.max(0, alojamiento + serviciosSubtotal - totalDescuentos) };
   }
 
-  function promoBadges() {
-    const cfg = config();
+  function promoBadges(cfg = config()) {
     const badges = [];
     if (cfg.promo.activa && cfg.promo.pct > 0) badges.push(`${cfg.promo.nombre || "Promoción"}: ${cfg.promo.pct}% menos por noche`);
     if (cfg.noches.activa && cfg.noches.pct > 0) badges.push(`${cfg.noches.pct}% menos desde ${cfg.noches.min} noches`);
@@ -158,7 +195,7 @@ const Alojamiento = (() => {
         <label class="secondary-button photo-upload">${icon(max === 1 ? "add_a_photo" : "add_photo_alternate")}${max === 1 && photos.length ? "Cambiar foto" : "Cargar fotos"}<input type="file" accept="image/jpeg,image/png,image/webp" ${max > 1 ? "multiple" : ""} data-galeria-input="${key}" hidden></label></div>
       ${photos.length ? `<div class="photo-grid ${max === 1 ? "is-cover" : ""}">${photos.map((src, index) => `<figure class="photo-item">${index === 0 && max > 1 ? `<span class="photo-main">Principal</span>` : ""}<img src="${src}" alt="Foto ${index + 1}">
         <figcaption>${index > 0 ? `<button type="button" data-foto="principal" data-key="${key}" data-index="${index}" title="Usar como principal">${icon("star")}</button><button type="button" data-foto="izquierda" data-key="${key}" data-index="${index}" title="Mover antes">${icon("chevron_left")}</button>` : ""}${index < photos.length - 1 ? `<button type="button" data-foto="derecha" data-key="${key}" data-index="${index}" title="Mover después">${icon("chevron_right")}</button>` : ""}<button type="button" data-foto="borrar" data-key="${key}" data-index="${index}" title="Eliminar">${icon("delete")}</button></figcaption></figure>`).join("")}</div>`
-        : `<p class="photo-empty">${icon("photo_library")}Todavía no hay fotos. Se muestra una ilustración de ejemplo.</p>`}
+        : `<p class="photo-empty">${icon("photo_library")}Todavía no hay fotos propias. Se muestran fotos de muestra.</p>`}
       ${max > 1 ? `<p class="photo-count">${photos.length} de ${max} fotos</p>` : ""}
     </div>`;
   }
@@ -203,7 +240,7 @@ const Alojamiento = (() => {
     <p class="page-subtitle owner-note">Cada cabaña tiene su precio, capacidad, comodidades y galería. El huésped elige cuál reservar.</p>
     <div class="unit-admin-grid">${cabin.units.map((unit) => `<article class="unit-admin-card ${state.editingUnit?.id === unit.id ? "is-editing" : ""}">
         <img src="${unit.image}" alt="">
-        <div><h3>${escapeHtml(unit.name)}</h3><p>${unit.guests} huéspedes · ${unit.bedrooms} ${unit.bedrooms === 1 ? "dormitorio" : "dormitorios"}</p><p><strong>${formatCurrency(unit.price)}</strong> / noche · ${unit.photos.length} ${unit.photos.length === 1 ? "foto" : "fotos"}</p></div>
+        <div><h3>${escapeHtml(unit.name)}</h3><p>${unit.guests} huéspedes · ${unit.bedrooms} ${unit.bedrooms === 1 ? "dormitorio" : "dormitorios"}</p><p><strong>${formatCurrency(unit.price)}</strong> / noche · ${Fotos.list(unit.id).length ? `${Fotos.list(unit.id).length} ${Fotos.list(unit.id).length === 1 ? "foto" : "fotos"}` : "fotos de muestra"}</p></div>
         <button class="secondary-button" type="button" data-unidad="${unit.id}">${icon("edit")}Editar</button>
       </article>`).join("")}
       <button class="unit-add-card" type="button" data-unidad="nueva">${icon("add_home")}<strong>Agregar cabaña</strong><small>Nombre, precio, capacidad y fotos</small></button>
@@ -287,5 +324,5 @@ const Alojamiento = (() => {
     return `c${Date.now().toString(36)}`;
   }
 
-  return { config, apply, quote, promoBadges, serviciosOfrecidos, renderOwnerListing, renderGalleryManager, readPerfil, readUnit, save, saveUnit, deleteUnit, newUnitId, UNIDADES, MAX_UNIT_PHOTOS };
+  return { config, apply, ofertaDe, ficha, quote, promoBadges, serviciosOfrecidos, renderOwnerListing, renderGalleryManager, readPerfil, readUnit, save, saveUnit, deleteUnit, newUnitId, UNIDADES, MAX_UNIT_PHOTOS };
 })();

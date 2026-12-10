@@ -694,3 +694,12 @@ body[data-modo="socio"] .topbar { box-shadow: inset 0 -3px 0 var(--terracotta); 
   .lightbox-arrow { display: none; }
   .gallery-manager-head { flex-direction: column; }
 }
+
+/* Créditos de fotos y filtro de la bandeja */
+.photo-credits { margin-top: 18px; color: #7d786e; font-size: 11px; }
+.photo-credits summary { cursor: pointer; }
+.photo-credits ul { columns: 2; margin: 8px 0 0; padding-left: 16px; }
+.photo-credits a { color: inherit; }
+.inbox-filter { margin: 4px 0 12px; }
+.inbox-filter select { max-width: 320px; }
+@media (max-width: 640px) { .photo-credits ul { columns: 1; } }

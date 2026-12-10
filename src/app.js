@@ -32,87 +32,16 @@ const cabins = [
       { id: "pareja", name: "Cabina Pareja", guests: 2, bedrooms: 1, price: 30000, info: "Cama king · Terraza privada", image: "src/images/cabin-lake.svg" },
     ],
   },
-  {
-    id: "neblina",
-    name: "Cabañas Neblina",
-    location: "Monteverde, Puntarenas",
-    province: "Puntarenas",
-    zone: "Monteverde",
-    guests: 4,
-    price: 35000,
-    coordinates: [10.3074, -84.8251],
-    distance: "5 km del centro",
-    image: "src/images/cabin-lake.svg",
-    amenities: [["forest", "Vista al bosque"], ["wifi", "Wi-Fi"], ["local_fire_department", "Agua caliente"]],
-    description: "Una escapada acogedora cerca del bosque nuboso. Descanse rodeado de naturaleza y consulte los detalles de su estadía directamente con el socio.",
-    checkIn: "3:00 p. m.",
-    checkOut: "11:00 a. m.",
-    policy: "Las condiciones de cancelación se confirman con el socio antes de coordinar la estadía.",
-    services: [
-      { icon: "restaurant", name: "Desayuno de la casa", detail: "Desayuno preparado con ingredientes locales.", price: "Desde ₡4 000" },
-      { icon: "forest", name: "Caminata guiada", detail: "Consulte horarios y recomendaciones para el bosque nuboso.", price: "Desde ₡8 000" },
-    ],
-    units: [
-      { id: "bosque", name: "Cabaña Vista Bosque", guests: 4, bedrooms: 2, price: 35000, info: "Balcón privado · Wi-Fi", image: "src/images/cabin-lake.svg" },
-      { id: "mirador", name: "Cabaña Mirador", guests: 2, bedrooms: 1, price: 42000, info: "Vista panorámica · Cama king", image: "src/images/cabin-forest.svg" },
-    ],
-  },
-  {
-    id: "brisa",
-    name: "Villas Brisa",
-    location: "Sámara, Guanacaste",
-    province: "Guanacaste",
-    zone: "Sámara",
-    guests: 5,
-    price: 40000,
-    coordinates: [9.881, -85.5286],
-    distance: "4 km de la playa",
-    image: "src/images/cabin-coast.svg",
-    amenities: [["beach_access", "Cerca de la playa"], ["ac_unit", "Aire acondicionado"], ["deck", "Balcón"]],
-    description: "Un descanso cerca de la costa para disfrutar en familia o con amistades. El socio le ayuda a coordinar los detalles de la llegada.",
-    checkIn: "2:00 p. m.",
-    checkOut: "10:00 a. m.",
-    policy: "Consulte directamente al socio por las condiciones de su reservación.",
-    services: [
-      { icon: "restaurant", name: "Cocina local", detail: "Recomendaciones de restaurantes y comidas de la zona.", price: "Por consulta" },
-      { icon: "surfing", name: "Clases de surf", detail: "Contacto con instructores locales bajo solicitud.", price: "Desde ₡18 000" },
-    ],
-    units: [
-      { id: "villa", name: "Villa Familiar", guests: 5, bedrooms: 2, price: 40000, info: "Cocina · Aire acondicionado", image: "src/images/cabin-coast.svg" },
-      { id: "terraza", name: "Suite Terraza", guests: 2, bedrooms: 1, price: 52000, info: "Terraza privada · Vista al jardín", image: "src/images/cabin-lake.svg" },
-    ],
-  },
-  {
-    id: "rio-celeste",
-    name: "Cabinas Río Celeste",
-    location: "Bijagua, Upala",
-    province: "Alajuela",
-    zone: "Río Celeste",
-    guests: 3,
-    price: 28000,
-    coordinates: [10.7322, -85.0536],
-    distance: "8 km del parque",
-    image: "src/images/cabin-forest.svg",
-    amenities: [["water", "Río cercano"], ["hiking", "Sendero"], ["wifi", "Wi-Fi"]],
-    description: "Una estadía sencilla y tranquila para explorar los paisajes de Bijagua. Pregunte al socio por rutas, recomendaciones y disponibilidad.",
-    checkIn: "2:00 p. m.",
-    checkOut: "11:00 a. m.",
-    policy: "La disponibilidad es orientativa y se confirma al responder su solicitud.",
-    services: [
-      { icon: "hiking", name: "Caminata por la zona", detail: "Consulte con el socio las rutas y condiciones del sendero.", price: "Desde ₡3 000" },
-      { icon: "restaurant", name: "Desayuno campesino", detail: "Desayuno preparado por encargo.", price: "Desde ₡3 500" },
-    ],
-    units: [
-      { id: "estandar", name: "Cabina Estándar", guests: 3, bedrooms: 1, price: 28000, info: "Tres espacios para dormir · Terraza", image: "src/images/cabin-forest.svg" },
-    ],
-  },
+  ...ALOJAMIENTOS_DEMO.map((def) => Alojamiento.ficha(def)),
 ];
 
 const zones = [
-  { name: "La Fortuna", subtitle: "Volcán y termales", image: "src/images/cabin-forest.svg" },
-  { name: "Monteverde", subtitle: "Bosque nuboso", image: "src/images/cabin-lake.svg" },
-  { name: "Sámara", subtitle: "Costa y descanso", image: "src/images/cabin-coast.svg" },
-  { name: "Río Celeste", subtitle: "Naturaleza en Bijagua", image: "src/images/cabin-forest.svg" },
+  { name: "La Fortuna", subtitle: "Volcán y termales", image: fotoUrl("cabana-pasto") },
+  { name: "Pérez Zeledón", subtitle: "Montaña y ríos", image: fotoUrl("montana") },
+  { name: "Cerro de la Muerte", subtitle: "Bosque nuboso y quetzales", image: fotoUrl("dota-1") },
+  { name: "Caribe Sur", subtitle: "Playas de Limón", image: fotoUrl("pv-playa") },
+  { name: "Santa Teresa", subtitle: "Surf en Puntarenas", image: fotoUrl("st-pesca") },
+  { name: "Playa Hermosa", subtitle: "Atardeceres en Guanacaste", image: fotoUrl("hermosa-atardecer") },
 ];
 
 const state = {
@@ -133,6 +62,7 @@ const state = {
   session: null,
   mode: "huesped",
   editingUnit: null,
+  inboxCabin: "todos",
   lightbox: null,
   authTab: "register",
   nextAfterLogin: "home",
@@ -237,7 +167,7 @@ function renderAmenityTags(cabin, limit = 3) {
 function renderStayCard(cabin) {
   const favorite = state.favoriteIds.has(cabin.id);
   return `<article class="stay-card" data-cabin="${cabin.id}" tabindex="0" role="button" aria-label="Ver detalles de ${cabin.name}">
-    <div class="stay-photo"><img src="${cabin.image}" alt="Ilustración de ejemplo para ${cabin.name}" loading="lazy"><span class="stay-location-chip">${cabin.province}</span>
+    <div class="stay-photo"><img src="${cabin.image}" alt="Foto de ${cabin.name}" loading="lazy"><span class="stay-location-chip">${cabin.province}</span>
       <button class="favorite-button ${favorite ? "is-favorite" : ""}" type="button" data-favorite="${cabin.id}" aria-pressed="${favorite}" aria-label="${favorite ? "Quitar de" : "Agregar a"} favoritos">${icon("favorite")}</button>
     </div>
     <div class="stay-content"><div class="stay-name-row"><h3 class="stay-name">${cabin.name}</h3><span class="stay-rating">★ 4,9</span></div>
@@ -248,13 +178,17 @@ function renderStayCard(cabin) {
   </article>`;
 }
 
+// Créditos de las fotos de muestra (licencias libres de Wikimedia Commons).
+function renderPhotoCredits() {
+  const items = Object.values(FOTOS).map((foto) => `<li><a href="${foto.pagina}" target="_blank" rel="noopener">${escapeHtml(foto.autor)}</a> · ${escapeHtml(foto.licencia)}</li>`).join("");
+  return `<details class="photo-credits"><summary>Fotos de Wikimedia Commons · nombres, precios y contactos son ficticios</summary><ul>${items}</ul></details>`;
+}
+
 function renderHome() {
   return `<div class="page-shell home-shell">
     <div class="home-heading"><h1>Encuentre su próxima escapada</h1><p>Cabinas y hospedajes en Costa Rica, directo con cada socio.</p></div>
-    <section class="demo-banner" aria-label="Demostración en vivo"><div><strong>Demostración en vivo · Piloto 1</strong><p>${state.session ? `Hola, ${escapeHtml(state.session.name.split(" ")[0])}. Elija fechas y servicios en Cabinas El Roble y siga su solicitud en vivo.` : "Cree su cuenta, elija fechas y servicios en Cabinas El Roble y siga su solicitud en vivo."}</p></div>
-      <div class="demo-banner-actions"><button class="primary-button" type="button" data-cabin="roble">${icon("cottage")}Reservar en El Roble</button>${state.session ? "" : `<button class="secondary-button" type="button" data-action="auth-register">${icon("person_add")}Crear mi cuenta</button>`}</div></section>
     <form class="search-panel" id="home-search">
-      <div class="search-field"><label for="search-location">¿A dónde quiere ir?</label><input id="search-location" name="location" autocomplete="off" placeholder="La Fortuna, Monteverde, Sámara…" value="${escapeHtml(state.location)}"></div>
+      <div class="search-field"><label for="search-location">¿A dónde quiere ir?</label><input id="search-location" name="location" autocomplete="off" placeholder="La Fortuna, Dota, Cahuita, Santa Teresa…" value="${escapeHtml(state.location)}"></div>
       <div class="search-field"><label for="search-checkin">Llegada</label><input id="search-checkin" name="checkin" type="date" min="${toDateInput(today)}" value="${state.checkIn}"></div>
       <div class="search-field"><label for="search-checkout">Salida</label><input id="search-checkout" name="checkout" type="date" min="${toDateInput(addDays(today, 1))}" value="${state.checkOut}"></div>
       <div class="search-field"><label for="search-guests">Personas</label><select id="search-guests" name="guests">${[1, 2, 3, 4, 5, 6, 7, 8].map((n) => `<option value="${n}" ${n === state.adults + state.children ? "selected" : ""}>${n} ${n === 1 ? "persona" : "personas"}</option>`).join("")}</select></div>
@@ -270,14 +204,14 @@ function renderHome() {
 
     <section class="recommended-section" aria-labelledby="recommended-title"><div class="section-head"><h2 id="recommended-title">Cabinas recomendadas</h2><button type="button" data-action="all-cabins">Ver en mapa</button></div>
       <div class="recommend-grid">${cabins.map(renderStayCard).join("")}</div>
-      <p class="prototype-note">Alojamientos e imágenes de ejemplo para el prototipo. Disponibilidad y ubicaciones se muestran con fines ilustrativos.</p>
+      ${renderPhotoCredits()}
     </section>
   </div>`;
 }
 
 function renderResultCard(cabin) {
   return `<article class="result-card ${state.selectedCabinId === cabin.id ? "is-selected" : ""}" data-cabin="${cabin.id}" tabindex="0" role="button" aria-label="Ver detalles de ${cabin.name}">
-    <div class="result-photo"><img src="${cabin.image}" alt="Ilustración de ejemplo para ${cabin.name}" loading="lazy"><span class="demo-chip">Ejemplo</span></div>
+    <div class="result-photo"><img src="${cabin.image}" alt="Foto de ${cabin.name}" loading="lazy"></div>
     <div class="result-info"><div><div class="result-title-row"><h2>${cabin.name}</h2><span class="stay-rating">★ 4,9</span></div>
       <p class="result-location">${cabin.location} · ${cabin.distance}</p><p class="result-capacity">Hasta ${cabin.guests} personas</p>
       <div class="amenity-row">${renderAmenityTags(cabin, 2)}</div></div>
@@ -306,7 +240,7 @@ function renderResults() {
     </div>
   </div>
   <div class="page-shell">
-    <div class="results-heading"><div><h1>Cabinas en ${escapeHtml(locationTitle)}</h1><p>${filtered.length} alojamientos de ejemplo · Disponibilidad orientativa</p><span class="piloto2-chip">${icon("schedule")}Marketplace con mapa: Piloto 2</span></div>
+    <div class="results-heading"><div><h1>Cabinas en ${escapeHtml(locationTitle)}</h1><p>${filtered.length} ${filtered.length === 1 ? "alojamiento" : "alojamientos"} · Directo con cada socio</p><span class="piloto2-chip">${icon("schedule")}Marketplace con mapa: Piloto 2</span></div>
       <div class="view-toggle" aria-label="Vista de resultados">
         <button type="button" class="${state.resultView === "list" ? "selected" : ""}" data-view="list">${icon("list")}Lista</button>
         <button type="button" class="${state.resultView !== "list" ? "selected" : ""}" data-view="map">${icon("map")}Mapa</button>
@@ -315,7 +249,7 @@ function renderResults() {
     <div class="results-layout" data-view="${state.resultView}">
       <section class="results-list" aria-label="Alojamientos encontrados">${filtered.length ? filtered.map(renderResultCard).join("") : `<div class="empty-state">${icon("search_off")}<h2>No encontramos cabinas</h2><p>Pruebe otra zona o quite alguno de los filtros.</p></div>`}</section>
       <section class="map-panel" aria-label="Mapa de alojamientos">
-        <div id="map" role="application" aria-label="Mapa interactivo con alojamientos de ejemplo"></div>
+        <div id="map" role="application" aria-label="Mapa de alojamientos"></div>
         <div class="map-overlay"><button class="map-control" type="button" data-action="recenter">${icon("my_location")}Centrar mapa</button></div>
         <span class="map-caption">Ubicaciones aproximadas de alojamientos de demostración · © OpenStreetMap</span>
       </section>
@@ -324,8 +258,7 @@ function renderResults() {
 }
 
 function bookingQuote(unit, nights, serviceIds) {
-  if (getCabin().id === "roble") return Alojamiento.quote({ unitPrice: unit.price, nights, guests: state.adults + state.children, serviceIds });
-  return { alojamiento: unit.price * nights, servicios: [], serviciosSubtotal: 0, descuentos: [], totalDescuentos: 0, total: unit.price * nights };
+  return Alojamiento.quote({ unitPrice: unit.price, nights, guests: state.adults + state.children, serviceIds }, Alojamiento.ofertaDe(getCabin()));
 }
 
 function renderBooking() {
@@ -333,10 +266,10 @@ function renderBooking() {
   const unit = getSelectedUnit();
   const nights = Math.max(0, nightsBetween(state.checkIn, state.checkOut));
   const selected = state.pendingReservation?.services || [];
-  const offered = cabin.id === "roble" ? Alojamiento.serviciosOfrecidos() : [];
+  const offered = Alojamiento.serviciosOfrecidos(Alojamiento.ofertaDe(cabin));
   const quote = bookingQuote(unit, nights, selected);
   const me = guestProfile();
-  const paquete = cabin.id === "roble" ? Alojamiento.config().paquete : null;
+  const paquete = Alojamiento.ofertaDe(cabin).paquete;
   return `<div class="page-shell booking-shell">
     <button class="back-link" type="button" data-route="detail">${icon("arrow_back")}Volver al alojamiento</button>
     <div class="booking-head"><h1>Solicitud de reserva</h1><p>${cabin.name} · ${cabin.location}</p></div>
@@ -436,8 +369,13 @@ function updateNavigation() {
   const owner = state.session?.role === "owner";
   const mode = owner ? state.mode : "huesped";
   document.body.dataset.modo = mode;
-  document.querySelectorAll("[data-modo]").forEach((item) => { item.hidden = item.dataset.modo !== mode; });
-  document.querySelectorAll("[data-solo-socio]").forEach((item) => { item.hidden = !owner; });
+  const logged = Boolean(state.session);
+  document.querySelectorAll("[data-modo], [data-solo-socio], [data-con-sesion], [data-sin-sesion]").forEach((item) => {
+    item.hidden = ("modo" in item.dataset && item.dataset.modo !== mode)
+      || ("soloSocio" in item.dataset && !owner)
+      || ("conSesion" in item.dataset && !logged)
+      || ("sinSesion" in item.dataset && logged);
+  });
   document.querySelectorAll(".mode-switch-label").forEach((item) => {
     const mobile = item.closest(".mobile-nav");
     item.textContent = mode === "socio" ? (mobile ? "Huésped" : "Cambiar a modo huésped") : (mobile ? "Socio" : "Cambiar a modo socio");
@@ -891,6 +829,9 @@ document.addEventListener("click", (event) => {
     case "auth-register":
       startAuth("home");
       break;
+    case "auth-login":
+      startAuth("home", "login");
+      break;
     case "switch-mode":
       if (state.session?.role !== "owner") break;
       state.mode = state.mode === "socio" ? "huesped" : "socio";
@@ -1027,6 +968,11 @@ document.addEventListener("submit", (event) => {
 });
 
 document.addEventListener("change", (event) => {
+  if (event.target.id === "inbox-filter") {
+    state.inboxCabin = event.target.value;
+    render();
+    return;
+  }
   if (event.target.matches('#booking-form input[name="unit"]')) {
     const previous = getSelectedUnit();
     state.pendingReservation = collectBookingForm();

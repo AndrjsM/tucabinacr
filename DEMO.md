@@ -2,6 +2,22 @@
 
 Recorrido: el huésped solicita en la página de Cabinas El Roble → el socio recibe el aviso → contacta por WhatsApp → confirma o cancela → el huésped recibe el correo y el WhatsApp, y su pantalla "Mis reservas" cambia sola.
 
+## Alojamientos de la demostración
+
+Además de Cabinas El Roble (el socio que se administra en el panel), hay cinco alojamientos de muestra que también se pueden reservar. Están en `src/catalogo.js`:
+
+| Alojamiento | Zona | Desde |
+|---|---|---|
+| Cabañas Tierra de Brumas | Rivas, Pérez Zeledón | ₡32 000 |
+| Cabañas Musgo y Neblina | San Gerardo de Dota (Cerro de la Muerte) | ₡55 000 |
+| Casitas Brisa Caribeña | Cahuita, Limón | ₡34 000 |
+| Bungalows Marea Alta | Santa Teresa, Puntarenas | ₡48 000 |
+| Cabinas Atardecer Pelícano | Playa Hermosa, Guanacaste | ₡42 000 |
+
+Se inspiran en cabañas típicas de cada zona, pero los nombres, precios y datos son ficticios. Las fotos son de Wikimedia Commons con licencia libre; los créditos están al pie de la página de inicio. Todas las solicitudes llegan al mismo panel del socio, que las puede filtrar por alojamiento.
+
+**Menú:** sin sesión solo se ven «Explorar» e «Ingresar». «Mis reservas» aparece al ingresar: en escritorio, dentro del botón de la cuenta; en el celular, en la barra inferior.
+
 Sin configurar nada, la demo ya funciona **en un solo navegador** (abra el huésped y el socio en dos pestañas) y los correos solo se simulan. Para usarla con varios teléfonos y correos reales, configure los dos servicios de abajo en `src/config.js`.
 
 ## 0. Antes de publicar

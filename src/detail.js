@@ -2,7 +2,6 @@
 // servicios y promociones) y la página de cada cabaña con su galería completa.
 
 function socioWhatsappLink(cabin, unit) {
-  if (cabin.id !== "roble") return "";
   const phone = String(Store.settings().whatsapp || "").replace(/\D/g, "").slice(-8);
   if (phone.length !== 8) return "";
   const text = `¡Hola! Vi ${unit ? `la ${unit.name} de ` : ""}${cabin.name} en TuCabinaCR y quisiera hacer una consulta.`;
@@ -10,7 +9,7 @@ function socioWhatsappLink(cabin, unit) {
 }
 
 function renderPromoBadges(cabin) {
-  const promos = cabin.id === "roble" ? Alojamiento.promoBadges() : [];
+  const promos = Alojamiento.promoBadges(Alojamiento.ofertaDe(cabin));
   return promos.length ? `<div class="promo-badges">${promos.map((text) => `<span class="promo-badge">${icon("sell")}${escapeHtml(text)}</span>`).join("")}</div>` : "";
 }
 
@@ -21,7 +20,7 @@ function renderDetail() {
   const wa = socioWhatsappLink(cabin);
   return `<div class="page-shell detail-shell">
     <button class="back-link" type="button" data-route="results">${icon("arrow_back")} Volver a los resultados</button>
-    <div class="profile-cover"><img src="${cabin.cover || cabin.image}" alt="Portada de ${escapeHtml(cabin.name)}">${cabin.cover ? "" : `<span class="demo-chip">Ilustración de ejemplo</span>`}</div>
+    <div class="profile-cover"><img src="${cabin.cover || cabin.image}" alt="Portada de ${escapeHtml(cabin.name)}"></div>
     <div class="detail-header profile-header"><div><span class="owner-eyebrow">PERFIL DEL SOCIO</span><h1>${escapeHtml(cabin.name)}</h1><p>${icon("location_on")} ${cabin.location} · ${cabin.distance}</p><p class="stay-rating">★ 4,9 · ${cabin.units.length} ${cabin.units.length === 1 ? "cabaña" : "cabañas"} · hasta ${cabin.guests} personas</p></div><div class="detail-actions"><button class="ghost-button" type="button" data-action="share">${icon("ios_share")}Compartir</button><button class="ghost-button" type="button" data-favorite="${cabin.id}" aria-pressed="${state.favoriteIds.has(cabin.id)}">${icon("favorite")}Guardar</button></div></div>
     ${renderPromoBadges(cabin)}
     <div class="detail-body"><div class="detail-main">
@@ -41,7 +40,7 @@ function renderDetail() {
   <div class="mobile-booking-bar"><span><strong>Desde ${formatCurrency(lowest.price)}</strong><small>por noche · pago directo</small></span><button class="primary-button" type="button" data-action="book">Solicitar</button></div>`;
 }
 
-// Fotos de una cabaña: las del socio o, si no hay, ilustraciones de ejemplo.
+// Fotos de una cabaña: las del socio o las de muestra del catálogo.
 function unitPhotos(cabin, unit) {
   if (unit.photos?.length) return { photos: unit.photos, real: true };
   return { photos: [unit.image, cabin.image].filter((src, index, all) => all.indexOf(src) === index), real: false };
