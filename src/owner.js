@@ -8,12 +8,13 @@ function renderServiceRow(service) {
 
 function renderOwner() {
   if (state.session?.role !== "owner") {
-    return `<div class="page-shell owner-shell"><div class="empty-state">${icon("cottage")}<h1>Su espacio de anfitrión</h1><p>Ingrese con la cuenta de demostración para administrar los servicios de Cabinas El Roble.</p><button class="primary-button" type="button" data-action="owner-login">Ingresar como anfitrión</button></div></div>`;
+    return `<div class="page-shell owner-shell"><div class="empty-state">${icon("cottage")}<h1>Su espacio de socio</h1><p>Entre como socio de Cabinas El Roble para recibir las solicitudes, contactar por WhatsApp y confirmar o cancelar reservas.</p><button class="primary-button" type="button" data-action="owner-login">Entrar como socio</button><p class="prototype-note">Demostración: no pide contraseña.</p></div></div>`;
   }
   const cabin = getCabin("roble");
   return `<div class="page-shell owner-shell">
-    <div class="owner-heading"><div><span class="owner-eyebrow">PANEL DE ANFITRIÓN · DEMOSTRACIÓN</span><h1>Hola, ${escapeHtml(state.session.name)}</h1><p>Administre los servicios de ${cabin.name}.</p></div><button class="secondary-button" type="button" data-owner-cabin="${cabin.id}">${icon("visibility")}Ver mi cabina</button></div>
-    <div class="notice-box">Los cambios se guardan únicamente en este navegador y dispositivo. No se publican ni se sincronizan con otros usuarios.</div>
+    <div class="owner-heading"><div><span class="owner-eyebrow">PANEL DEL SOCIO · DEMOSTRACIÓN</span><h1>Hola, ${escapeHtml(state.session.name)}</h1><p>Atienda las solicitudes de ${cabin.name} desde el celular.</p></div><button class="secondary-button" type="button" data-owner-cabin="${cabin.id}">${icon("visibility")}Ver mi cabina</button></div>
+    <div class="owner-inbox-layout">${Solicitudes.renderOwnerInbox()}${Solicitudes.renderOwnerSettings()}</div>
+    <h2 class="owner-subtitle">Servicios del alojamiento</h2>
     <div class="owner-layout"><section class="form-card"><h2>Agregar un servicio</h2><p class="page-subtitle">Cuente a sus huéspedes qué pueden disfrutar durante su visita.</p>
       <form class="owner-form" id="service-form">
         <div class="input-stack"><label for="service-name">Nombre del servicio</label><input id="service-name" name="name" maxlength="80" placeholder="Ej. Desayuno típico" required></div>

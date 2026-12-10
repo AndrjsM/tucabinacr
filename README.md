@@ -2,11 +2,11 @@
 
 Prototipo estático compatible con GitHub Pages. Publique la rama y carpeta raíz del repositorio desde **Settings > Pages**. Para probarlo localmente, sirva la raíz con un servidor HTTP estático y abra `index.html`; las rutas también funcionan en un subdirectorio de GitHub Pages.
 
-## Recorridos de prueba
+## Demostración en vivo
 
-- **Huésped:** ingrese con `huesped@tucabinacr.cr` y `CabinaDemo2026!`.
-- **Anfitrión:** abra «Anfitrión» e ingrese con `anfitrion@tucabinacr.cr` y `CabinaDemo2026!`. Agregue un servicio en el panel y use «Ver mi cabina» para verlo en Cabinas El Roble. También aparece al solicitar la estadía.
+- **Huésped:** en la página de inicio toque «Soy huésped», elija noches en el calendario de Cabinas El Roble y escriba su nombre, correo y WhatsApp. No necesita contraseña.
+- **Socio:** abra «Soy socio» → «Entrar como socio». Ahí recibe las solicitudes, contacta por WhatsApp (wa.me), confirma, rechaza o cancela.
 
-La autenticación es simulada y las credenciales son públicas: no sirven para producción. La sesión, las reservas y los servicios se guardan en `localStorage` del navegador; los borradores de navegación usan `sessionStorage`. Los cambios solo se ven en el mismo navegador y origen, no se comparten entre dispositivos ni usuarios. Borrar los datos del sitio elimina la demo. No hay servidor, pagos ni mensajes reales. Crear usuario y Google se muestran como «Próximamente».
+Sin configuración, la demo funciona en un solo navegador (dos pestañas) y los correos se simulan. Para varios teléfonos y correos reales, configure Firebase y EmailJS en `src/config.js` siguiendo [DEMO.md](DEMO.md).
 
-La ficha reutilizable está en `src/detail.js`, el acceso en `src/auth.js` y el panel del anfitrión en `src/owner.js`; las páginas HTML tienen URLs propias. Los mapas, fuentes e iconos externos necesitan conexión a internet.
+Las solicitudes y los ajustes del socio están en `src/store.js` (Firebase o `localStorage`), los correos y los mensajes de WhatsApp en `src/notify.js`, y la bandeja del socio y «Mis reservas» en `src/solicitudes.js`. No hay pagos en línea: el pago se acuerda directamente por WhatsApp. Los enlaces de los correos y de WhatsApp llevan a `siteUrl` (configurado en `src/config.js`).
