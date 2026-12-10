@@ -143,8 +143,9 @@ const Store = (() => {
 
   // Registra o actualiza un huésped. El correo es su identificador.
   async function saveGuest(profile) {
+    const { id: _previousId, ...rest } = profile;
     const id = guestKey(profile.email);
-    const data = { ...profile, email: id, updatedAt: new Date().toISOString() };
+    const data = { ...rest, email: id, updatedAt: new Date().toISOString() };
     if (mode === "firebase") {
       await db.collection("huespedes").doc(id).set(data, { merge: true });
       guests = [...guests.filter((item) => item.id !== id), { id, ...data }];
@@ -155,6 +156,19 @@ const Store = (() => {
     writeLocal();
     emit();
     return { id, ...data };
+  }
+
+  async function deleteGuest(email) {
+    const id = guestKey(email);
+    guests = guests.filter((item) => item.id !== id);
+    if (mode === "firebase") {
+      await db.collection("huespedes").doc(id).delete();
+      return;
+    }
+    readLocal();
+    guests = guests.filter((item) => item.id !== id);
+    writeLocal();
+    emit();
   }
 
   async function findGuest(email) {
@@ -187,6 +201,7 @@ const Store = (() => {
     reset,
     saveSettings,
     saveGuest,
+    deleteGuest,
     findGuest,
     guest: (email) => guests.find((item) => item.id === guestKey(email)) || null,
     isReady: () => ready,

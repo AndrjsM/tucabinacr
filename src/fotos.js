@@ -124,5 +124,25 @@ const Fotos = (() => {
     await write(key, []);
   }
 
-  return { load, list, add, action, remove, MAX_FILE_MB };
+  // Foto de perfil: recorte cuadrado de 240 px, liviano para guardarlo en Firebase.
+  function avatar(file) {
+    if (!file || !/^image\/(jpeg|png|webp)$/.test(file.type)) return Promise.reject(new Error("Use una foto JPG, PNG o WebP."));
+    if (file.size > MAX_FILE_MB * 1024 * 1024) return Promise.reject(new Error(`La foto pesa más de ${MAX_FILE_MB} MB.`));
+    return new Promise((resolve, reject) => {
+      const img = new Image();
+      const url = URL.createObjectURL(file);
+      img.onerror = () => { URL.revokeObjectURL(url); reject(new Error("El archivo no es una imagen válida.")); };
+      img.onload = () => {
+        const side = Math.min(img.width, img.height);
+        const canvas = document.createElement("canvas");
+        canvas.width = canvas.height = 240;
+        canvas.getContext("2d").drawImage(img, (img.width - side) / 2, (img.height - side) / 2, side, side, 0, 0, 240, 240);
+        URL.revokeObjectURL(url);
+        resolve(canvas.toDataURL("image/jpeg", 0.82));
+      };
+      img.src = url;
+    });
+  }
+
+  return { load, list, add, action, remove, avatar, MAX_FILE_MB };
 })();

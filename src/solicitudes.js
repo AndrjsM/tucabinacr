@@ -36,8 +36,36 @@ const Solicitudes = (() => {
     return nights;
   }
 
-  function occupiedNights(cabinId, unitId) {
+  // Noches ocupadas de muestra para poblar los calendarios de la demostración.
+  // Se calculan desde hoy, así siempre hay fechas cercanas ocupadas. Algunos
+  // alojamientos quedan llenos los próximos días para mostrar «No disponible».
+  function hash(text) {
+    let h = 7;
+    for (const ch of text) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
+    return h;
+  }
+
+  const LLENOS = ["musgo-neblina", "sol-tamarindo", "mono-titi", "vista-lago"];
+  const CASI_LLENOS = ["marea-alta", "brisa-caribena", "sendero-nuboso", "guiones-verde"];
+
+  function demoNights(cabinId, unitId) {
     const nights = new Set();
+    const add = (offset, length) => {
+      for (let i = 0; i < length; i++) nights.add(toDateInput(addDays(today, offset + i)));
+    };
+    const h = hash(`${cabinId}/${unitId}`);
+    add(3 + (h % 5), 2 + (h % 3));
+    add(12 + (h % 6), 3);
+    add(22 + ((h >> 4) % 8), 2 + ((h >> 3) % 3));
+    add(33 + ((h >> 6) % 6), 2);
+    if (LLENOS.includes(cabinId)) add(0, 4);
+    const casiLlenos = CASI_LLENOS.includes(cabinId) && cabins.find((cabin) => cabin.id === cabinId)?.units[0]?.id === unitId;
+    if (casiLlenos) add(0, 3);
+    return nights;
+  }
+
+  function occupiedNights(cabinId, unitId) {
+    const nights = demoNights(cabinId, unitId);
     Store.all().forEach((request) => {
       if (request.cabinId !== cabinId || request.unitId !== unitId) return;
       if (![...ACTIVE, "confirmada"].includes(effectiveStatus(request))) return;
@@ -186,7 +214,7 @@ const Solicitudes = (() => {
     const step = status === "nueva" ? `Contacte al huésped antes de las ${Notify.hora(request.deadline)}` : status === "contactada" ? `Confirme antes de las ${Notify.hora(request.deadline)}` : "";
     return `<article class="inbox-item ${status}">
       <div class="inbox-item-head"><span class="status-badge ${BADGE[status]}">${LABELS[status]}</span>${timer}</div>
-      <h3>${escapeHtml(request.guestName)}</h3>
+      <h3 class="inbox-guest">${renderAvatar(request.guestName, Store.guest(request.guestEmail)?.foto, "account-avatar small")}${escapeHtml(request.guestName)}</h3>
       <p><strong>${escapeHtml(request.cabinName || "")}</strong> · ${escapeHtml(request.unitName)} · ${formatDate(request.checkIn)} al ${formatDate(request.checkOut)} · ${request.nights} ${request.nights === 1 ? "noche" : "noches"} · ${request.guests} ${request.guests === 1 ? "persona" : "personas"}</p>
       <p>Total estimado <strong>${formatCurrency(request.total)}</strong> · ${escapeHtml(request.guestPhone)} · ${escapeHtml(request.guestEmail)}</p>
       ${serviceLines(request)}
@@ -338,5 +366,14 @@ const Solicitudes = (() => {
     Store.init();
   }
 
-  return { start, contactDeadline, occupiedNights, nightsOf, renderAvailability, renderGuestReservations, renderOwnerInbox, renderOwnerSettings, guest };
+  // Cabañas de un alojamiento libres en esas fechas.
+  function freeUnits(cabin, checkIn, checkOut) {
+    const wanted = nightsOf({ checkIn, checkOut });
+    return cabin.units.filter((unit) => {
+      const busy = occupiedNights(cabin.id, unit.id);
+      return !wanted.some((night) => busy.has(night));
+    });
+  }
+
+  return { start, contactDeadline, occupiedNights, freeUnits, nightsOf, renderAvailability, renderGuestReservations, renderOwnerInbox, renderOwnerSettings, guest };
 })();

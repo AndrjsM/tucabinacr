@@ -13,6 +13,24 @@ function renderPromoBadges(cabin) {
   return promos.length ? `<div class="promo-badges">${promos.map((text) => `<span class="promo-badge">${icon("sell")}${escapeHtml(text)}</span>`).join("")}</div>` : "";
 }
 
+// Anfitrión: el socio de la demostración para El Roble; ficticio para los demás.
+function hostOf(cabin) {
+  if (cabin.id === "roble") {
+    const host = Store.settings().anfitrion || {};
+    return host.nombre ? host : null;
+  }
+  return cabin.anfitrion || null;
+}
+
+function renderHostCard(cabin) {
+  const host = hostOf(cabin);
+  if (!host) return "";
+  const datos = [host.vive && `${icon("home_pin")}Vive en ${escapeHtml(host.vive)}`, host.desde && `${icon("workspace_premium")}Recibe huéspedes desde ${escapeHtml(host.desde)}`, host.idiomas?.length && `${icon("translate")}Habla ${escapeHtml(host.idiomas.join(", "))}`].filter(Boolean);
+  return `<section class="detail-section host-card"><h2>Conozca a su anfitrión</h2>
+    <div class="host-card-body">${renderAvatar(host.nombre, host.foto, "account-avatar large")}<div><strong>${escapeHtml(host.nombre)}</strong><small>Socio de ${escapeHtml(cabin.name)}</small>
+      ${host.bio ? `<p>${escapeHtml(host.bio)}</p>` : ""}${datos.length ? `<ul class="host-facts">${datos.map((item) => `<li>${item}</li>`).join("")}</ul>` : ""}</div></div></section>`;
+}
+
 // Perfil del socio
 function renderDetail() {
   const cabin = getCabin();
@@ -25,6 +43,7 @@ function renderDetail() {
     ${renderPromoBadges(cabin)}
     <div class="detail-body"><div class="detail-main">
       <section class="detail-intro"><h2>Sobre el alojamiento</h2><p>${escapeHtml(cabin.description)}</p></section>
+      ${renderHostCard(cabin)}
       <section class="detail-section"><h2>Nuestras cabañas</h2><p>Elija una para ver sus fotos, comodidades y tarifa.</p>
         <div class="unit-gallery-grid">${cabin.units.map((unit) => `<button class="unit-tile" type="button" data-unit="${unit.id}" aria-label="Ver ${escapeHtml(unit.name)}">
           <span class="unit-tile-photo"><img src="${unit.image}" alt="" loading="lazy">${unit.photos?.length ? `<span class="photo-count-chip">${icon("photo_library")}${unit.photos.length}</span>` : ""}</span>

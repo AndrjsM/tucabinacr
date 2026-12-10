@@ -4,7 +4,7 @@
 // data-con-sesion y data-sin-sesion dependen de si hay una cuenta abierta.
 document.body.innerHTML = `
   <header class="topbar">
-    <a class="brand" href="index.html" data-route="home" aria-label="TuCabinaCR, explorar cabinas">
+    <a class="brand" href="./" data-route="home" aria-label="TuCabinaCR, explorar cabinas">
       <img src="src/images/brand-mark.svg" alt="" width="38" height="38"><span>TuCabina<span>CR</span></span>
     </a>
     <nav class="desktop-nav" aria-label="Navegación principal">
@@ -14,7 +14,7 @@ document.body.innerHTML = `
     </nav>
     <div class="profile-wrap">
       <button class="profile-button" id="profile-button" type="button" aria-expanded="false" aria-haspopup="true">
-        <span class="material-symbols-outlined">person</span><span class="profile-label" id="profile-label">Ingresar</span><span class="material-symbols-outlined profile-chevron">expand_more</span>
+        <span class="profile-avatar" id="profile-avatar"><span class="material-symbols-outlined">person</span></span><span class="profile-label" id="profile-label">Ingresar</span><span class="material-symbols-outlined profile-chevron">expand_more</span>
       </button>
       <div class="profile-menu" id="profile-menu" hidden>
         <button type="button" data-action="auth-login" data-sin-sesion>Ingresar</button>

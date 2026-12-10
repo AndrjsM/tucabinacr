@@ -4,7 +4,7 @@ Recorrido: el huésped solicita en la página de Cabinas El Roble → el socio r
 
 ## Alojamientos de la demostración
 
-Además de Cabinas El Roble (el socio que se administra en el panel), hay cinco alojamientos de muestra que también se pueden reservar. Están en `src/catalogo.js`:
+Además de Cabinas El Roble (el socio que se administra en el panel), hay 17 alojamientos de muestra que también se pueden reservar. Están en `src/catalogo.js`:
 
 | Alojamiento | Zona | Desde |
 |---|---|---|
@@ -13,8 +13,26 @@ Además de Cabinas El Roble (el socio que se administra en el panel), hay cinco 
 | Casitas Brisa Caribeña | Cahuita, Limón | ₡34 000 |
 | Bungalows Marea Alta | Santa Teresa, Puntarenas | ₡48 000 |
 | Cabinas Atardecer Pelícano | Playa Hermosa, Guanacaste | ₡42 000 |
+| Cabañas Sendero Nuboso | Monteverde, Puntarenas | ₡46 000 |
+| Cabinas Canal Verde | Tortuguero, Limón | ₡36 000 |
+| Casitas Brisa de Uvita | Uvita, Puntarenas | ₡52 000 |
+| Cabinas Ola Larga | Dominical, Puntarenas | ₡28 000 |
+| Cabinas Sol de Langosta | Tamarindo, Guanacaste | ₡58 000 |
+| Bungalows Guiones Verde | Nosara, Guanacaste | ₡62 000 |
+| Cabinas Mono Tití | Manuel Antonio, Puntarenas | ₡54 000 |
+| Cabañas Vista al Lago | Nuevo Arenal, Guanacaste | ₡40 000 |
+| Cabañas Cumbre Turrialba | Turrialba, Cartago | ₡35 000 |
+| Cabinas Tenorio Celeste | Bijagua, Alajuela | ₡30 000 |
+| Cabañas Selva Sarapiquí | Sarapiquí, Heredia | ₡32 000 |
+| Cabañas Valle de Orosi | Orosi, Cartago | ₡34 000 |
 
 Se inspiran en cabañas típicas de cada zona, pero los nombres, precios y datos son ficticios. Las fotos son de Wikimedia Commons con licencia libre; los créditos están al pie de la página de inicio. Todas las solicitudes llegan al mismo panel del socio, que las puede filtrar por alojamiento.
+
+**Fechas ocupadas de muestra:** cada cabaña tiene noches ocupadas que se calculan desde el día de hoy (en `src/solicitudes.js`), así el calendario siempre muestra fechas cercanas no disponibles. En los próximos 4 días, Musgo y Neblina, Sol de Langosta, Mono Tití y Vista al Lago están llenos, y Brisa Caribeña, Marea Alta, Sendero Nuboso y Guiones Verde tienen una sola cabaña libre. En los resultados de búsqueda cada alojamiento muestra «Disponible», «Queda 1 cabaña» o «No disponible en esas fechas»; los llenos van al final y en gris.
+
+**Mi cuenta:** el huésped cambia su nombre, correo y WhatsApp y pone una foto de perfil (si cambia el correo, sus solicitudes pasan al correo nuevo). El socio completa «Sobre mí como socio»: nombre, correo, WhatsApp, quién es, dónde vive, desde cuándo recibe huéspedes, idiomas y foto. Eso aparece en «Conozca a su anfitrión» en su perfil público. Las fotos de perfil se reducen a 240 px y se guardan en Firebase, así todos los teléfonos las ven; los alojamientos de muestra tienen anfitriones ficticios.
+
+**Inicio:** la dirección es `https://andrjsm.github.io/tucabinacr/` (sin `index.html`) y debajo del título hay cuatro pasos cortos que explican cómo funciona la reserva.
 
 **Menú:** sin sesión solo se ven «Explorar» e «Ingresar». «Mis reservas» aparece al ingresar: en escritorio, dentro del botón de la cuenta; en el celular, en la barra inferior.
 

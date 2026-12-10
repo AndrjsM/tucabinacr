@@ -37,6 +37,8 @@ const cabins = [
 
 const zones = [
   { name: "La Fortuna", subtitle: "Volcán y termales", image: fotoUrl("cabana-pasto") },
+  { name: "Monteverde", subtitle: "Bosque nuboso", image: fotoUrl("monteverde") },
+  { name: "Manuel Antonio", subtitle: "Playa y selva", image: fotoUrl("manuel-antonio") },
   { name: "Pérez Zeledón", subtitle: "Montaña y ríos", image: fotoUrl("montana") },
   { name: "Cerro de la Muerte", subtitle: "Bosque nuboso y quetzales", image: fotoUrl("dota-1") },
   { name: "Caribe Sur", subtitle: "Playas de Limón", image: fotoUrl("pv-playa") },
@@ -73,7 +75,7 @@ const state = {
   cancelNote: "",
 };
 
-const pageFiles = { home: "index.html", results: "resultados.html", detail: "cabina.html", unit: "unidad.html", booking: "solicitud.html", auth: "ingresar.html", reservations: "reservas.html", account: "cuenta.html", owner: "anfitrion.html", comingSoon: "proximamente.html" };
+const pageFiles = { home: "./", results: "resultados.html", detail: "cabina.html", unit: "unidad.html", booking: "solicitud.html", auth: "ingresar.html", reservations: "reservas.html", account: "cuenta.html", owner: "anfitrion.html", comingSoon: "proximamente.html" };
 
 function toDateInput(date) {
   return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
@@ -187,6 +189,12 @@ function renderPhotoCredits() {
 function renderHome() {
   return `<div class="page-shell home-shell">
     <div class="home-heading"><h1>Encuentre su próxima escapada</h1><p>Cabinas y hospedajes en Costa Rica, directo con cada socio.</p></div>
+    <ol class="how-it-works" aria-label="Cómo funciona una reserva">
+      <li>${icon("event")}<span><strong>Solicite</strong> fechas y servicios</span></li>
+      <li>${icon("chat")}<span><strong>El socio le escribe</strong> por WhatsApp en pocas horas</span></li>
+      <li>${icon("payments")}<span><strong>Coordinan el pago</strong> directo, sin comisión</span></li>
+      <li>${icon("mark_email_read")}<span><strong>Recibe la confirmación</strong> por correo y WhatsApp</span></li>
+    </ol>
     <form class="search-panel" id="home-search">
       <div class="search-field"><label for="search-location">¿A dónde quiere ir?</label><input id="search-location" name="location" autocomplete="off" placeholder="La Fortuna, Dota, Cahuita, Santa Teresa…" value="${escapeHtml(state.location)}"></div>
       <div class="search-field"><label for="search-checkin">Llegada</label><input id="search-checkin" name="checkin" type="date" min="${toDateInput(today)}" value="${state.checkIn}"></div>
@@ -209,9 +217,23 @@ function renderHome() {
   </div>`;
 }
 
+// Disponibilidad de un alojamiento en las fechas buscadas.
+function cabinAvailability(cabin) {
+  if (nightsBetween(state.checkIn, state.checkOut) < 1) return { free: cabin.units.length, total: cabin.units.length };
+  return { free: Solicitudes.freeUnits(cabin, state.checkIn, state.checkOut).length, total: cabin.units.length };
+}
+
+function renderAvailabilityBadge(cabin) {
+  const { free, total } = cabinAvailability(cabin);
+  if (free === 0) return `<span class="availability-badge is-full">${icon("event_busy")}No disponible en esas fechas</span>`;
+  if (free < total) return `<span class="availability-badge is-few">${icon("event_available")}${free === 1 ? "Queda 1 cabaña" : `Quedan ${free} cabañas`}</span>`;
+  return `<span class="availability-badge">${icon("event_available")}Disponible</span>`;
+}
+
 function renderResultCard(cabin) {
-  return `<article class="result-card ${state.selectedCabinId === cabin.id ? "is-selected" : ""}" data-cabin="${cabin.id}" tabindex="0" role="button" aria-label="Ver detalles de ${cabin.name}">
-    <div class="result-photo"><img src="${cabin.image}" alt="Foto de ${cabin.name}" loading="lazy"></div>
+  const full = cabinAvailability(cabin).free === 0;
+  return `<article class="result-card ${state.selectedCabinId === cabin.id ? "is-selected" : ""} ${full ? "is-full" : ""}" data-cabin="${cabin.id}" tabindex="0" role="button" aria-label="Ver detalles de ${cabin.name}${full ? ", no disponible en esas fechas" : ""}">
+    <div class="result-photo"><img src="${cabin.image}" alt="Foto de ${cabin.name}" loading="lazy">${renderAvailabilityBadge(cabin)}</div>
     <div class="result-info"><div><div class="result-title-row"><h2>${cabin.name}</h2><span class="stay-rating">★ 4,9</span></div>
       <p class="result-location">${cabin.location} · ${cabin.distance}</p><p class="result-capacity">Hasta ${cabin.guests} personas</p>
       <div class="amenity-row">${renderAmenityTags(cabin, 2)}</div></div>
@@ -247,7 +269,7 @@ function renderResults() {
       </div>
     </div>
     <div class="results-layout" data-view="${state.resultView}">
-      <section class="results-list" aria-label="Alojamientos encontrados">${filtered.length ? filtered.map(renderResultCard).join("") : `<div class="empty-state">${icon("search_off")}<h2>No encontramos cabinas</h2><p>Pruebe otra zona o quite alguno de los filtros.</p></div>`}</section>
+      <section class="results-list" aria-label="Alojamientos encontrados">${filtered.length ? [...filtered].sort((a, b) => (cabinAvailability(a).free === 0) - (cabinAvailability(b).free === 0)).map(renderResultCard).join("") : `<div class="empty-state">${icon("search_off")}<h2>No encontramos cabinas</h2><p>Pruebe otra zona o quite alguno de los filtros.</p></div>`}</section>
       <section class="map-panel" aria-label="Mapa de alojamientos">
         <div id="map" role="application" aria-label="Mapa de alojamientos"></div>
         <div class="map-overlay"><button class="map-control" type="button" data-action="recenter">${icon("my_location")}Centrar mapa</button></div>
@@ -328,21 +350,116 @@ function renderProtected(message) {
   return `<div class="page-shell"><div class="empty-state">${icon("person")}<h2>${escapeHtml(message)}</h2><p>Cree su cuenta de huésped con su nombre, correo y WhatsApp.</p><button class="primary-button" type="button" data-action="auth-reservations" style="margin-top:14px">Crear cuenta o ingresar</button></div></div>`;
 }
 
+const IDIOMAS = ["Español", "Inglés", "Francés", "Alemán", "Portugués", "Italiano"];
+
+// Foto de perfil de la cuenta abierta (Firebase: huespedes/<correo> o ajustes/socio).
+function sessionPhoto() {
+  if (!state.session) return "";
+  if (state.session.role === "owner") return Store.settings().anfitrion?.foto || "";
+  return Store.guest(state.session.email)?.foto || "";
+}
+
+function renderAvatar(name, foto, className = "account-avatar") {
+  return foto ? `<span class="${className} has-photo"><img src="${foto}" alt="Foto de ${escapeHtml(name)}"></span>` : `<span class="${className}">${initials(name)}</span>`;
+}
+
 function renderAccount() {
   if (!state.session) return renderProtected("Inicie sesión para consultar su cuenta.");
   const owner = state.session.role === "owner";
-  const me = owner ? { name: state.session.name, email: Store.settings().correo || "Sin correo en los ajustes", phone: Store.settings().whatsapp || "" } : state.session;
-  return `<div class="page-shell"><div class="home-heading"><h1>Mi cuenta</h1><p>Cuenta de ${owner ? "socio" : "huésped"}${owner ? ` · modo ${state.mode === "socio" ? "socio" : "huésped"}` : ""}.</p></div>
-    <section class="account-card"><span class="account-avatar">${initials(me.name)}</span><span><h2>${escapeHtml(me.name)}</h2><p>${escapeHtml(me.email)}</p><p>${me.phone ? `WhatsApp ${escapeHtml(me.phone)}` : ""}</p></span></section>
-    ${owner ? "" : `<section class="form-card account-edit"><h2>Mis datos de contacto</h2><p class="page-subtitle">Se guardan en Firebase y el socio los usa para avisarle por correo y WhatsApp.</p>
-      <form class="owner-form" id="profile-form" novalidate>
-        <div class="input-stack"><label for="profile-name">Nombre completo</label><input id="profile-name" name="name" maxlength="80" value="${escapeHtml(me.name)}" required></div>
-        <div class="input-stack"><label for="profile-email">Correo</label><input id="profile-email" name="email" type="email" value="${escapeHtml(me.email)}" readonly><small class="field-hint">El correo identifica su cuenta.</small></div>
-        <div class="input-stack"><label for="profile-phone">WhatsApp (+506)</label><input id="profile-phone" name="phone" inputmode="numeric" value="${escapeHtml(me.phone || "")}" required></div>
-        <button class="secondary-button" type="submit">Guardar mis datos</button>
-      </form></section>`}
-    <div class="account-actions">${owner ? `<button class="secondary-button" type="button" data-route="owner">${icon("inbox")}Ir a mi panel</button><button class="secondary-button" type="button" data-action="switch-mode">${icon("swap_horiz")}Cambiar a modo ${state.mode === "socio" ? "huésped" : "socio"}</button>` : `<button class="secondary-button" type="button" data-route="reservations">${icon("calendar_month")}Ir a mis reservas</button>`}<button class="ghost-button" type="button" data-action="logout">${icon("logout")}Cerrar sesión</button></div>
+  const socio = Store.settings();
+  const host = socio.anfitrion || {};
+  const me = owner
+    ? { name: host.nombre || state.session.name, email: socio.correo || "", phone: socio.whatsapp || "" }
+    : { ...state.session, ...(Store.guest(state.session.email) || {}) };
+  const foto = sessionPhoto();
+  const photoCard = `<section class="account-card account-card-photo">${renderAvatar(me.name, foto, "account-avatar large")}
+      <span><h2>${escapeHtml(me.name)}</h2><p>${owner ? `Socio de ${escapeHtml(getCabin("roble").name)}` : "Huésped"}${me.email ? ` · ${escapeHtml(me.email)}` : ""}</p>
+        <span class="avatar-actions"><label class="ghost-button small-button">${icon("add_a_photo")}${foto ? "Cambiar foto" : "Poner foto de perfil"}<input type="file" accept="image/jpeg,image/png,image/webp" data-avatar-input hidden></label>${foto ? `<button class="ghost-button small-button" type="button" data-action="remove-avatar">${icon("delete")}Quitar</button>` : ""}</span>
+        <small class="field-hint">${owner ? "Los huéspedes la ven en su perfil público." : "El socio la ve junto a su solicitud."}</small></span></section>`;
+  const contact = `
+        <div class="input-stack"><label for="profile-name">${owner ? "Su nombre" : "Nombre completo"}</label><input id="profile-name" name="name" maxlength="80" value="${escapeHtml(me.name)}" required></div>
+        <div class="input-stack"><label for="profile-email">Correo</label><input id="profile-email" name="email" type="email" value="${escapeHtml(me.email)}" required><small class="field-hint">${owner ? "Aquí le llegan los avisos de solicitudes nuevas." : "Ahí le llegan las confirmaciones. Si lo cambia, sus solicitudes pasan al correo nuevo."}</small></div>
+        <div class="input-stack"><label for="profile-phone">WhatsApp (+506)</label><input id="profile-phone" name="phone" inputmode="numeric" value="${escapeHtml(me.phone || "")}" placeholder="8888 8888" required></div>`;
+  const form = owner
+    ? `<section class="form-card account-edit"><h2>Sobre mí como socio</h2><p class="page-subtitle">Así se presenta a los huéspedes en «Conozca a su anfitrión».</p>
+      <form class="owner-form" id="socio-perfil-form" novalidate>${contact}
+        <div class="input-stack"><label for="host-bio">Quién soy</label><textarea id="host-bio" name="bio" rows="4" maxlength="400" placeholder="Cuente quién es, cómo empezó con las cabañas y qué le gusta recomendar de la zona.">${escapeHtml(host.bio || "")}</textarea></div>
+        <div class="account-grid"><div class="input-stack"><label for="host-vive">Vivo en</label><input id="host-vive" name="vive" maxlength="60" value="${escapeHtml(host.vive || "")}" placeholder="La Fortuna, San Carlos"></div>
+        <div class="input-stack"><label for="host-desde">Recibo huéspedes desde</label><input id="host-desde" name="desde" type="number" min="1970" max="${today.getFullYear()}" value="${escapeHtml(host.desde || "")}" placeholder="2015"></div></div>
+        <fieldset class="chip-fieldset"><legend>Idiomas</legend>${IDIOMAS.map((idioma) => `<label class="check-chip"><input type="checkbox" name="idiomas" value="${idioma}" ${(host.idiomas || ["Español"]).includes(idioma) ? "checked" : ""}><span>${idioma}</span></label>`).join("")}</fieldset>
+        <button class="primary-button" type="submit">Guardar mi perfil</button>
+      </form></section>`
+    : `<section class="form-card account-edit"><h2>Mis datos de contacto</h2><p class="page-subtitle">Se guardan en Firebase y el socio los usa para avisarle por correo y WhatsApp.</p>
+      <form class="owner-form" id="profile-form" novalidate>${contact}
+        <button class="primary-button" type="submit">Guardar mis datos</button>
+      </form></section>`;
+  return `<div class="page-shell account-shell"><div class="home-heading"><h1>Mi cuenta</h1><p>Cuenta de ${owner ? "socio" : "huésped"}${owner ? ` · modo ${state.mode === "socio" ? "socio" : "huésped"}` : ""}.</p></div>
+    ${photoCard}${form}
+    <div class="account-actions">${owner ? `<button class="secondary-button" type="button" data-route="owner">${icon("inbox")}Ir a mi panel</button><button class="secondary-button" type="button" data-owner-cabin="roble">${icon("visibility")}Ver mi perfil público</button><button class="secondary-button" type="button" data-action="switch-mode">${icon("swap_horiz")}Cambiar a modo ${state.mode === "socio" ? "huésped" : "socio"}</button>` : `<button class="secondary-button" type="button" data-route="reservations">${icon("calendar_month")}Ir a mis reservas</button>`}<button class="ghost-button" type="button" data-action="logout">${icon("logout")}Cerrar sesión</button></div>
   </div>`;
+}
+
+// Guarda los datos del huésped; si cambió el correo, mueve su cuenta y sus solicitudes.
+async function saveGuestAccount(form) {
+  const values = new FormData(form);
+  const name = String(values.get("name") || "").trim();
+  const email = String(values.get("email") || "").trim().toLowerCase();
+  const phone = normalizePhone(values.get("phone"));
+  if (name.length < 3) return toast("Escriba su nombre completo.");
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return toast("Revise el correo electrónico.");
+  if (!phone) return toast("Revise el WhatsApp: debe tener 8 dígitos de Costa Rica.");
+  const oldEmail = String(state.session.email).toLowerCase();
+  const changed = email !== oldEmail;
+  try {
+    if (changed && await Store.findGuest(email)) return toast("Ese correo ya tiene una cuenta. Use otro.");
+    const current = Store.guest(oldEmail) || {};
+    await Store.saveGuest({ ...current, name, email, phone });
+    if (changed) {
+      const mine = Store.all().filter((item) => String(item.guestEmail).toLowerCase() === oldEmail);
+      await Promise.all(mine.map((item) => Store.update(item.id, { guestEmail: email, guestName: name, guestPhone: phone })));
+      await Store.deleteGuest(oldEmail);
+    }
+    state.session = { ...state.session, name, email, phone };
+    persistDemoState();
+    toast(changed ? "Datos guardados. Sus solicitudes ahora están con el correo nuevo." : "Datos guardados. El socio los usará en sus próximos avisos.");
+  } catch (error) {
+    console.error(error);
+    toast("No se pudieron guardar los datos. Revise la conexión.");
+  }
+  render();
+}
+
+async function saveHostAccount(form) {
+  const values = new FormData(form);
+  const name = String(values.get("name") || "").trim();
+  const email = String(values.get("email") || "").trim().toLowerCase();
+  const phone = normalizePhone(values.get("phone"));
+  const desde = Number(values.get("desde")) || "";
+  if (name.length < 3) return toast("Escriba su nombre.");
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return toast("Revise el correo electrónico.");
+  if (!phone) return toast("Revise el WhatsApp: debe tener 8 dígitos de Costa Rica.");
+  if (desde && (desde < 1970 || desde > today.getFullYear())) return toast("Revise el año desde el que recibe huéspedes.");
+  const anfitrion = { ...(Store.settings().anfitrion || {}), nombre: name, bio: String(values.get("bio") || "").trim().slice(0, 400), vive: String(values.get("vive") || "").trim().slice(0, 60), desde, idiomas: values.getAll("idiomas") };
+  try {
+    await Store.saveSettings({ correo: email, whatsapp: phone, anfitrion });
+    state.session = { ...state.session, name, email };
+    persistDemoState();
+    toast("Perfil guardado: los huéspedes ya lo ven.");
+  } catch (error) {
+    console.error(error);
+    toast("No se pudo guardar el perfil. Revise la conexión.");
+  }
+  render();
+}
+
+async function saveAvatar(foto) {
+  if (state.session.role === "owner") {
+    await Store.saveSettings({ anfitrion: { ...(Store.settings().anfitrion || {}), foto } });
+  } else {
+    const current = Store.guest(state.session.email) || { name: state.session.name, email: state.session.email, phone: state.session.phone };
+    await Store.saveGuest({ ...current, foto });
+  }
+  render();
 }
 
 function render() {
@@ -385,6 +502,8 @@ function updateNavigation() {
     item.classList.toggle("active", item.dataset.route === route);
   });
   document.querySelector("#profile-label").textContent = state.session ? state.session.name.split(" ")[0] : "Ingresar";
+  const foto = sessionPhoto();
+  document.querySelector("#profile-avatar").innerHTML = foto ? `<img src="${foto}" alt="">` : state.session ? `<span class="avatar-initials">${initials(state.session.name)}</span>` : icon("person");
   document.querySelectorAll('.profile-menu [data-action="logout"]').forEach((item) => { item.hidden = !state.session; });
   profileButton.setAttribute("aria-label", state.session ? `Cuenta de ${state.session.name}` : "Ingresar o crear cuenta de huésped");
 }
@@ -829,6 +948,9 @@ document.addEventListener("click", (event) => {
     case "auth-register":
       startAuth("home");
       break;
+    case "remove-avatar":
+      saveAvatar("").then(() => toast("Foto de perfil eliminada."));
+      break;
     case "auth-login":
       startAuth("home", "login");
       break;
@@ -844,7 +966,7 @@ document.addEventListener("click", (event) => {
       startAuth("reservations");
       break;
     case "owner-login":
-      state.session = { name: "Socio de Cabinas El Roble", email: Store.settings().correo || "socio@demo", role: "owner" };
+      state.session = { name: Store.settings().anfitrion?.nombre || "Socio de Cabinas El Roble", email: Store.settings().correo || "socio@demo", role: "owner" };
       state.mode = "socio";
       persistDemoState();
       navigate("owner");
@@ -920,15 +1042,13 @@ document.addEventListener("submit", (event) => {
 
   if (event.target.id === "profile-form") {
     event.preventDefault();
-    const values = new FormData(event.target);
-    const name = String(values.get("name") || "").trim();
-    const phone = normalizePhone(values.get("phone"));
-    if (name.length < 3) return toast("Escriba su nombre completo.");
-    if (!phone) return toast("Revise el WhatsApp: debe tener 8 dígitos de Costa Rica.");
-    Store.saveGuest({ name, email: state.session.email, phone })
-      .then(() => toast("Datos guardados. El socio los usará en sus próximos avisos."))
-      .catch(() => toast("No se pudieron guardar en Firebase. Revise las reglas de la colección huespedes."))
-      .finally(() => { state.session = { ...state.session, name, phone }; persistDemoState(); render(); });
+    saveGuestAccount(event.target);
+    return;
+  }
+
+  if (event.target.id === "socio-perfil-form") {
+    event.preventDefault();
+    if (state.session?.role === "owner") saveHostAccount(event.target);
     return;
   }
 
@@ -993,6 +1113,12 @@ document.addEventListener("change", (event) => {
     const y = window.scrollY;
     render();
     window.scrollTo(0, y);
+  }
+  if (event.target.matches("[data-avatar-input]") && event.target.files.length && state.session) {
+    Fotos.avatar(event.target.files[0])
+      .then((foto) => saveAvatar(foto))
+      .then(() => toast("Foto de perfil actualizada."))
+      .catch((error) => toast(error.message || "No se pudo cargar la foto."));
   }
   if (event.target.matches("[data-galeria-input]") && event.target.files.length) {
     const key = event.target.dataset.galeriaInput;
@@ -1080,9 +1206,18 @@ document.addEventListener("touchend", (event) => {
 loadDemoState();
 loadDraft();
 Alojamiento.apply(getCabin("roble"));
+// Los mapas viven dentro del HTML de la pantalla: hay que crearlos de nuevo al volver a dibujarla.
+function refreshMaps() {
+  if (state.screen === "results") window.setTimeout(initializeMap, 70);
+  if (state.screen === "detail") window.setTimeout(initializeDetailMap, 70);
+}
+
 Fotos.load().then(() => {
   Alojamiento.apply(getCabin("roble"));
-  if (!document.activeElement?.matches("input, textarea, select")) render();
+  if (!document.activeElement?.matches("input, textarea, select")) {
+    render();
+    refreshMaps();
+  }
 });
 Store.subscribe(() => {
   Alojamiento.apply(getCabin("roble"));
@@ -1092,7 +1227,7 @@ Store.subscribe(() => {
     if (state.screen === "booking") state.pendingReservation = collectBookingForm();
     render();
     window.scrollTo(0, y);
-    if (state.screen === "detail") window.setTimeout(initializeDetailMap, 70);
+    refreshMaps();
   }
 });
 showCurrentPage();
