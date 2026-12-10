@@ -35,5 +35,6 @@ window.DEMO_CONFIG = {
 
   // Datos iniciales del socio de la demo. El presentador los puede cambiar en el
   // panel del socio; el cambio se comparte con todos.
-  socio: { nombre: "Cabinas El Roble", correo: "", whatsapp: "" },
+  // anfitrion@tucabinacr.cr es la cuenta de socio de Cabinas El Roble.
+  socio: { nombre: "Cabinas El Roble", correo: "anfitrion@tucabinacr.cr", whatsapp: "" },
 };

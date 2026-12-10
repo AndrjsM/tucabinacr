@@ -384,7 +384,7 @@ function mergeFavoritesFromAccount(profile) {
 
 // Ingreso del socio (desde el panel o desde «Ingresar» como socio).
 function ownerLogin() {
-  state.session = { name: Store.settings().anfitrion?.nombre || "Socio de Cabinas El Roble", email: Store.settings().correo || "socio@demo", role: "owner" };
+  state.session = { name: Store.settings().anfitrion?.nombre || "Socio de Cabinas El Roble", email: Store.settings().correo || "anfitrion@tucabinacr.cr", role: "owner" };
   state.mode = "socio";
   persistDemoState();
   navigate("owner");
