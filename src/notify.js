@@ -49,7 +49,9 @@ const Notify = (() => {
   // Textos de cada correo. "para" indica quién lo recibe.
   function correo(kind, request, socio) {
     const personas = `${request.guests} ${request.guests === 1 ? "persona" : "personas"}`;
-    const detalle = `${request.unitName} · ${rango(request)} · ${personas}`;
+    const extras = request.serviceNames?.length ? ` · Servicios: ${request.serviceNames.join(", ")}` : "";
+    const total = request.total ? ` · Total estimado ₡${Number(request.total).toLocaleString("es-CR")}` : "";
+    const detalle = `${request.unitName} · ${rango(request)} · ${personas}${extras}${total}`;
     const socioNombre = socio.nombre || request.cabinName;
     const textos = {
       recibida: { para: "huesped", asunto: `Recibimos su solicitud en ${socioNombre}`, titulo: "¡Recibimos su solicitud!", mensaje: `Apartamos estas fechas mientras ${socioNombre} le contacta por WhatsApp. Su reserva queda confirmada cuando ${socioNombre} la acepte.`, enlace: enlaceReservas() },

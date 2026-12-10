@@ -131,6 +131,8 @@ const state = {
   favoriteIds: new Set(),
   ownerServices: {},
   session: null,
+  mode: "huesped",
+  authTab: "register",
   nextAfterLogin: "home",
   pendingReservation: null,
   reservation: null,
@@ -139,8 +141,6 @@ const state = {
   cancelNote: "",
 };
 
-const demoAccount = { email: "huesped@tucabinacr.cr", password: "CabinaDemo2026!", name: "Huésped de prueba", phone: "+506 8888 8888" };
-const ownerAccount = { email: "anfitrion@tucabinacr.cr", password: "CabinaDemo2026!", name: "Socio de prueba", role: "owner" };
 const pageFiles = { home: "index.html", results: "resultados.html", detail: "cabina.html", booking: "solicitud.html", auth: "ingresar.html", reservations: "reservas.html", account: "cuenta.html", owner: "anfitrion.html", comingSoon: "proximamente.html" };
 
 function toDateInput(date) {
@@ -186,6 +186,7 @@ function navigate(screen, options = {}) {
   if (state.screen === "detail" && detailMapInstance) { detailMapInstance.remove(); detailMapInstance = null; }
   state.previousScreen = state.screen;
   state.screen = screen;
+  if (screen === "owner" && state.session?.role === "owner" && state.mode !== "socio") { state.mode = "socio"; persistDemoState(); }
   if (screen === "results") state.resultView = "both";
   if (options.updateUrl !== false) {
     const url = new URL(pageFiles[screen], window.location.href);
@@ -247,8 +248,8 @@ function renderStayCard(cabin) {
 function renderHome() {
   return `<div class="page-shell home-shell">
     <div class="home-heading"><h1>Encuentre su próxima escapada</h1><p>Cabinas y hospedajes en Costa Rica, directo con cada socio.</p></div>
-    <section class="demo-banner" aria-label="Demostración en vivo"><div><strong>Demostración en vivo · Piloto 1</strong><p>Reserve en Cabinas El Roble y vea cómo el socio recibe, confirma o cancela su solicitud.</p></div>
-      <div class="demo-banner-actions"><button class="primary-button" type="button" data-cabin="roble">${icon("cottage")}Soy huésped</button><button class="secondary-button" type="button" data-route="owner">${icon("inbox")}Soy socio</button></div></section>
+    <section class="demo-banner" aria-label="Demostración en vivo"><div><strong>Demostración en vivo · Piloto 1</strong><p>${state.session ? `Hola, ${escapeHtml(state.session.name.split(" ")[0])}. Elija fechas y servicios en Cabinas El Roble y siga su solicitud en vivo.` : "Cree su cuenta, elija fechas y servicios en Cabinas El Roble y siga su solicitud en vivo."}</p></div>
+      <div class="demo-banner-actions"><button class="primary-button" type="button" data-cabin="roble">${icon("cottage")}Reservar en El Roble</button>${state.session ? "" : `<button class="secondary-button" type="button" data-action="auth-register">${icon("person_add")}Crear mi cuenta</button>`}</div></section>
     <form class="search-panel" id="home-search">
       <div class="search-field"><label for="search-location">¿A dónde quiere ir?</label><input id="search-location" name="location" autocomplete="off" placeholder="La Fortuna, Monteverde, Sámara…" value="${escapeHtml(state.location)}"></div>
       <div class="search-field"><label for="search-checkin">Llegada</label><input id="search-checkin" name="checkin" type="date" min="${toDateInput(today)}" value="${state.checkIn}"></div>
@@ -319,12 +320,20 @@ function renderResults() {
   </div>`;
 }
 
+function bookingQuote(unit, nights, serviceIds) {
+  if (getCabin().id === "roble") return Alojamiento.quote({ unitPrice: unit.price, nights, guests: state.adults + state.children, serviceIds });
+  return { alojamiento: unit.price * nights, servicios: [], serviciosSubtotal: 0, descuentos: [], totalDescuentos: 0, total: unit.price * nights };
+}
+
 function renderBooking() {
   const cabin = getCabin();
   const unit = getSelectedUnit();
-  const nights = nightsBetween(state.checkIn, state.checkOut);
-  const guests = state.adults + state.children;
-  const total = nights * unit.price;
+  const nights = Math.max(0, nightsBetween(state.checkIn, state.checkOut));
+  const selected = state.pendingReservation?.services || [];
+  const offered = cabin.id === "roble" ? Alojamiento.serviciosOfrecidos() : [];
+  const quote = bookingQuote(unit, nights, selected);
+  const me = guestProfile();
+  const paquete = cabin.id === "roble" ? Alojamiento.config().paquete : null;
   return `<div class="page-shell booking-shell">
     <button class="back-link" type="button" data-route="detail">${icon("arrow_back")}Volver al alojamiento</button>
     <div class="booking-head"><h1>Solicitud de reserva</h1><p>${cabin.name} · ${cabin.location}</p></div>
@@ -336,26 +345,28 @@ function renderBooking() {
         ${renderStepper("children", "Niños", "De 0 a 12 años", state.children, 0, unit.guests)}
         <p class="prototype-note">Capacidad de esta unidad: hasta ${unit.guests} huéspedes.</p>
       </section>
-      <section class="form-card"><h2>4. Servicios de interés</h2><p class="page-subtitle">Opcionales; se pagan directamente en el alojamiento.</p>${getCabinServices(cabin).map((service, index) => `<label class="service-choice"><input type="checkbox" name="service" value="${index}" ${state.pendingReservation?.services?.includes(index) ? "checked" : ""}><span><strong>${escapeHtml(service.name)}</strong><small>${escapeHtml(service.price)} · ${escapeHtml(service.detail)}</small></span></label>`).join("")}</section>
-      <section class="form-card"><h2>5. Sus datos de contacto</h2><p class="page-subtitle">Use su correo y su WhatsApp reales: ahí le llegan los avisos de esta demostración.</p>
-        <div class="contact-fields">
-          <div class="input-stack"><label for="guest-name">Nombre completo</label><input id="guest-name" name="guest-name" autocomplete="name" maxlength="80" value="${escapeHtml(contactValue("name"))}" required></div>
-          <div class="input-stack"><label for="guest-email">Correo</label><input id="guest-email" name="guest-email" type="email" autocomplete="email" value="${escapeHtml(contactValue("email"))}" required></div>
-          <div class="input-stack"><label for="guest-phone">WhatsApp (+506)</label><input id="guest-phone" name="guest-phone" inputmode="numeric" autocomplete="tel-national" placeholder="8888 8888" value="${escapeHtml(contactValue("phone"))}" required></div>
-        </div>
-        <label class="consent-row"><input type="checkbox" name="whatsapp-consent" required ${state.pendingReservation?.consent ? "checked" : ""}><span>Acepto que el alojamiento me contacte por WhatsApp sobre esta solicitud. <strong>(Obligatorio)</strong></span></label>
-        <label class="consent-row"><input type="checkbox" name="marketing" ${state.pendingReservation?.marketing ? "checked" : ""}><span>Quiero recibir ofertas y recomendaciones de TuCabinaCR por correo. (Opcional)</span></label>
+      <section class="form-card"><h2>4. Agregue servicios a su estadía</h2><p class="page-subtitle">Opcionales. ${paquete?.activa && paquete.pct > 0 ? `<strong>Agregue ${paquete.min} o más y ahorre ${paquete.pct}% en servicios.</strong>` : ""}</p>
+        ${offered.length ? offered.map((service) => `<label class="service-choice"><input type="checkbox" name="service" value="${service.id}" ${selected.includes(service.id) ? "checked" : ""}>${icon(service.icon)}<span><strong>${escapeHtml(service.name)}</strong><small>${escapeHtml(service.detail)}</small></span><span class="service-choice-price">${formatCurrency(service.precio)}<small>${Alojamiento.UNIDADES[service.unidad]}</small></span></label>`).join("") : `<p class="page-subtitle">Este alojamiento no ofrece servicios adicionales.</p>`}
+      </section>
+      <section class="form-card"><h2>5. Sus datos de contacto</h2>
+        ${me ? `<div class="profile-summary">${icon("verified_user")}<span><strong>${escapeHtml(me.name)}</strong><small>${escapeHtml(me.email)} · WhatsApp ${escapeHtml(me.phone || "sin registrar")}</small></span></div>
+          <p class="page-subtitle">Los tomamos de su cuenta. Ahí le llegan los avisos de esta solicitud. <button class="link-button" type="button" data-route="account">Actualizar mis datos</button></p>
+          <label class="consent-row"><input type="checkbox" name="whatsapp-consent" required ${state.pendingReservation?.consent ? "checked" : ""}><span>Acepto que el alojamiento me contacte por WhatsApp sobre esta solicitud. <strong>(Obligatorio)</strong></span></label>`
+        : `<div class="profile-summary is-empty">${icon("person_add")}<span><strong>Cree su cuenta para enviar la solicitud</strong><small>Solo nombre, correo y WhatsApp. Sin contraseña en esta demostración.</small></span></div>
+          <div class="profile-actions"><button class="primary-button" type="button" data-action="auth-booking">Crear mi cuenta</button><button class="ghost-button" type="button" data-action="auth-booking-login">Ya tengo cuenta</button></div>`}
       </section>
     </form>
     <aside class="price-card"><h2>Resumen del precio</h2>
       <div class="price-line"><span>${unit.name}</span><strong>${formatCurrency(unit.price)} × ${nights} ${nights === 1 ? "noche" : "noches"}</strong></div>
-      <div class="price-line"><span>Servicios de plataforma</span><strong>${formatCurrency(0)}</strong></div>
-      <div class="price-total"><span>Total estimado<br><small>Pago directo al alojamiento</small></span><strong>${formatCurrency(total)}</strong></div>
-      <div class="inline-note">Al enviar la solicitud, las fechas quedan pendientes de confirmación. El socio le contactará para coordinar los detalles y el pago directo.</div>
-      <button class="primary-button" type="button" data-action="submit-booking">Solicitar reserva · ${formatCurrency(total)}</button>
+      ${quote.servicios.map((item) => `<div class="price-line"><span>${escapeHtml(item.name)}<small>${escapeHtml(item.detalle)}</small></span><strong>${formatCurrency(item.monto)}</strong></div>`).join("")}
+      ${quote.descuentos.map((item) => `<div class="price-line discount"><span>${escapeHtml(item.label)}</span><strong>−${formatCurrency(item.monto)}</strong></div>`).join("")}
+      <div class="price-line"><span>Comisión de TuCabinaCR</span><strong>${formatCurrency(0)}</strong></div>
+      <div class="price-total"><span>Total estimado<br><small>Pago directo al alojamiento</small></span><strong>${formatCurrency(quote.total)}</strong></div>
+      ${quote.totalDescuentos ? `<p class="saving-note">${icon("sell")}Ahorra ${formatCurrency(quote.totalDescuentos)} con las promociones del socio.</p>` : ""}
+      <div class="inline-note">Al enviar la solicitud, las fechas quedan pendientes de confirmación. El socio le contacta por WhatsApp para coordinar los detalles y el pago directo.</div>
+      <button class="primary-button" type="button" data-action="submit-booking">Solicitar reserva · ${formatCurrency(quote.total)}</button>
     </aside></div>
-    <div class="booking-sticky-submit"><button class="primary-button" type="button" data-action="submit-booking">Solicitar reserva · ${formatCurrency(total)}</button></div>
-    <p class="prototype-note">Prototipo de interfaz: no procesa pagos ni contacta al alojamiento.</p>
+    <div class="booking-sticky-submit"><button class="primary-button" type="button" data-action="submit-booking">Solicitar reserva · ${formatCurrency(quote.total)}</button></div>
   </div>`;
 }
 
@@ -367,24 +378,34 @@ function renderReservations() {
   return Solicitudes.renderGuestReservations();
 }
 
-function contactValue(key) {
-  const pending = state.pendingReservation || {};
-  const map = { name: "guestName", email: "guestEmail", phone: "guestPhone" };
-  if (pending[map[key]]) return pending[map[key]];
-  const saved = Solicitudes.guest();
-  return saved ? saved[key] || "" : "";
+// Perfil con el que se reserva: la cuenta del huésped o, en modo huésped, los datos del socio.
+function guestProfile() {
+  if (state.session?.role === "guest") return state.session;
+  if (state.session?.role === "owner") {
+    const socio = Store.settings();
+    return socio.correo ? { name: socio.nombre || state.session.name, email: socio.correo, phone: socio.whatsapp || "" } : null;
+  }
+  return null;
 }
 
 function renderProtected(message) {
-  return `<div class="page-shell"><div class="empty-state">${icon("person")}<h2>${escapeHtml(message)}</h2><p>Puede ingresar con la cuenta de demostración. La creación de usuarios estará disponible próximamente.</p><button class="primary-button" type="button" data-action="auth-reservations" style="margin-top:14px">Ingresar como huésped</button></div></div>`;
+  return `<div class="page-shell"><div class="empty-state">${icon("person")}<h2>${escapeHtml(message)}</h2><p>Cree su cuenta de huésped con su nombre, correo y WhatsApp.</p><button class="primary-button" type="button" data-action="auth-reservations" style="margin-top:14px">Crear cuenta o ingresar</button></div></div>`;
 }
 
 function renderAccount() {
   if (!state.session) return renderProtected("Inicie sesión para consultar su cuenta.");
-  return `<div class="page-shell"><div class="home-heading"><h1>Mi cuenta</h1><p>Información de su cuenta de ${state.session.role === "owner" ? "socio" : "huésped"}.</p></div>
-    <section class="account-card"><span class="account-avatar">${initials(state.session.name)}</span><span><h2>${escapeHtml(state.session.name)}</h2><p>${escapeHtml(state.session.email)}</p><p>${escapeHtml(state.session.phone || demoAccount.phone)}</p></span></section>
-    <div class="account-actions">${state.session.role === "owner" ? `<button class="secondary-button" type="button" data-route="owner">${icon("cottage")}Ir a mi panel</button>` : `<button class="secondary-button" type="button" data-route="reservations">${icon("calendar_month")}Ir a mis reservas</button>`}<button class="ghost-button" type="button" data-action="logout">${icon("logout")}Cerrar sesión</button></div>
-    <p class="prototype-note">Cuenta de demostración. La información no se valida contra un servidor.</p>
+  const owner = state.session.role === "owner";
+  const me = owner ? { name: state.session.name, email: Store.settings().correo || "Sin correo en los ajustes", phone: Store.settings().whatsapp || "" } : state.session;
+  return `<div class="page-shell"><div class="home-heading"><h1>Mi cuenta</h1><p>Cuenta de ${owner ? "socio" : "huésped"}${owner ? ` · modo ${state.mode === "socio" ? "socio" : "huésped"}` : ""}.</p></div>
+    <section class="account-card"><span class="account-avatar">${initials(me.name)}</span><span><h2>${escapeHtml(me.name)}</h2><p>${escapeHtml(me.email)}</p><p>${me.phone ? `WhatsApp ${escapeHtml(me.phone)}` : ""}</p></span></section>
+    ${owner ? "" : `<section class="form-card account-edit"><h2>Mis datos de contacto</h2><p class="page-subtitle">Se guardan en Firebase y el socio los usa para avisarle por correo y WhatsApp.</p>
+      <form class="owner-form" id="profile-form" novalidate>
+        <div class="input-stack"><label for="profile-name">Nombre completo</label><input id="profile-name" name="name" maxlength="80" value="${escapeHtml(me.name)}" required></div>
+        <div class="input-stack"><label for="profile-email">Correo</label><input id="profile-email" name="email" type="email" value="${escapeHtml(me.email)}" readonly><small class="field-hint">El correo identifica su cuenta.</small></div>
+        <div class="input-stack"><label for="profile-phone">WhatsApp (+506)</label><input id="profile-phone" name="phone" inputmode="numeric" value="${escapeHtml(me.phone || "")}" required></div>
+        <button class="secondary-button" type="submit">Guardar mis datos</button>
+      </form></section>`}
+    <div class="account-actions">${owner ? `<button class="secondary-button" type="button" data-route="owner">${icon("inbox")}Ir a mi panel</button><button class="secondary-button" type="button" data-action="switch-mode">${icon("swap_horiz")}Cambiar a modo ${state.mode === "socio" ? "huésped" : "socio"}</button>` : `<button class="secondary-button" type="button" data-route="reservations">${icon("calendar_month")}Ir a mis reservas</button>`}<button class="ghost-button" type="button" data-action="logout">${icon("logout")}Cerrar sesión</button></div>
   </div>`;
 }
 
@@ -408,6 +429,15 @@ function render() {
 }
 
 function updateNavigation() {
+  const owner = state.session?.role === "owner";
+  const mode = owner ? state.mode : "huesped";
+  document.body.dataset.modo = mode;
+  document.querySelectorAll("[data-modo]").forEach((item) => { item.hidden = item.dataset.modo !== mode; });
+  document.querySelectorAll("[data-solo-socio]").forEach((item) => { item.hidden = !owner; });
+  document.querySelectorAll(".mode-switch-label").forEach((item) => {
+    const mobile = item.closest(".mobile-nav");
+    item.textContent = mode === "socio" ? (mobile ? "Huésped" : "Cambiar a modo huésped") : (mobile ? "Socio" : "Cambiar a modo socio");
+  });
   const route = ["results", "detail", "booking", "home"].includes(state.screen) ? "home" : state.screen;
   document.querySelectorAll("[data-route]").forEach((item) => {
     item.classList.toggle("active", item.dataset.route === route);
@@ -469,8 +499,9 @@ function openCabin(id) {
   navigate("detail");
 }
 
-function startAuth(nextScreen = "booking") {
+function startAuth(nextScreen = "booking", tab = "register") {
   state.nextAfterLogin = nextScreen;
+  state.authTab = tab;
   state.pendingReservation = collectBookingForm();
   navigate("auth");
 }
@@ -487,53 +518,57 @@ function collectBookingForm() {
     adults: state.adults,
     children: state.children,
     guests: state.adults + state.children,
-    services: values.getAll("service").map(Number),
+    services: values.getAll("service"),
     consent: values.get("whatsapp-consent") === "on",
     marketing: values.get("marketing") === "on",
-    guestName: String(values.get("guest-name") || "").trim(),
-    guestEmail: String(values.get("guest-email") || "").trim().toLowerCase(),
-    guestPhone: String(values.get("guest-phone") || "").trim(),
   };
 }
 
 async function completeReservation() {
+  const me = guestProfile();
+  if (!me) {
+    startAuth("booking");
+    toast("Cree su cuenta para enviar la solicitud.");
+    return;
+  }
   const form = document.querySelector("#booking-form");
   if (!form.reportValidity()) return;
   const data = collectBookingForm();
   const cabin = getCabin(data.cabinId);
   const unit = cabin.units.find((item) => item.id === data.unitId) || cabin.units[0];
   const nights = nightsBetween(data.checkIn, data.checkOut);
-  const phone = data.guestPhone.replace(/\D/g, "").replace(/^506(?=\d{8}$)/, "");
   if (nights < 1) return toast("Seleccione una fecha de salida posterior a la llegada.");
   if (data.guests > unit.guests) return toast(`La unidad seleccionada admite hasta ${unit.guests} personas.`);
-  if (phone.length !== 8) return toast("Revise el WhatsApp: debe tener 8 dígitos de Costa Rica.");
   const busy = Solicitudes.occupiedNights(cabin.id, unit.id);
   if (Solicitudes.nightsOf(data).some((night) => busy.has(night))) return toast("Algunas de esas noches ya no están disponibles. Elija otras fechas en el calendario.");
-  const duplicate = Store.all().some((item) => item.guestEmail === data.guestEmail && item.cabinId === cabin.id && ["nueva", "contactada"].includes(item.status) && new Date(item.deadline) > new Date());
+  const duplicate = Store.all().some((item) => item.guestEmail === me.email && item.cabinId === cabin.id && ["nueva", "contactada"].includes(item.status) && new Date(item.deadline) > new Date());
   if (duplicate) return toast("Ya tiene una solicitud activa en este alojamiento. Espere a que el socio le contacte.");
   document.querySelectorAll('[data-action="submit-booking"]').forEach((button) => { button.disabled = true; button.textContent = "Enviando…"; });
   try {
-    const services = getCabinServices(cabin);
+    // Usa los datos registrados en Firebase, por si el huésped los actualizó en otro teléfono.
+    const perfil = (state.session?.role === "guest" && await Store.findGuest(me.email).catch(() => null)) || me;
+    const quote = bookingQuote(unit, nights, data.services);
     const saved = await Store.add({
       cabinId: cabin.id,
       cabinName: cabin.name,
       unitId: unit.id,
       unitName: unit.name,
+      unitPrice: unit.price,
       checkIn: data.checkIn,
       checkOut: data.checkOut,
       nights,
       guests: data.guests,
-      total: nights * unit.price,
-      serviceNames: data.services.map((index) => services[index]?.name).filter(Boolean),
-      guestName: data.guestName,
-      guestEmail: data.guestEmail,
-      guestPhone: `${phone.slice(0, 4)} ${phone.slice(4)}`,
+      total: quote.total,
+      desglose: { alojamiento: quote.alojamiento, servicios: quote.servicios, descuentos: quote.descuentos },
+      serviceIds: quote.servicios.map((item) => item.id),
+      serviceNames: quote.servicios.map((item) => item.name),
+      guestName: perfil.name,
+      guestEmail: String(perfil.email).toLowerCase(),
+      guestPhone: perfil.phone,
       consent: data.consent,
-      marketing: data.marketing,
       status: "nueva",
       deadline: Solicitudes.contactDeadline().toISOString(),
     });
-    Solicitudes.saveGuest({ name: data.guestName, email: data.guestEmail, phone: `${phone.slice(0, 4)} ${phone.slice(4)}` });
     state.pendingReservation = null;
     const socio = Store.settings();
     const [guestMail] = await Promise.all([Notify.email("recibida", saved, socio), Notify.email("nueva", saved, socio)]);
@@ -550,6 +585,7 @@ function persistDemoState() {
   try {
     const saved = {
       session: state.session,
+      mode: state.mode,
       reservation: state.reservation,
       favoriteIds: [...state.favoriteIds],
       ownerServices: state.ownerServices,
@@ -567,6 +603,7 @@ function loadDemoState() {
   try {
     const saved = JSON.parse(localStorage.getItem("tucabinacr-demo") || "{}");
     state.session = saved.session || null;
+    state.mode = saved.mode === "socio" && state.session?.role === "owner" ? "socio" : "huesped";
     state.reservation = saved.reservation || null;
     state.favoriteIds = new Set(saved.favoriteIds || []);
     state.ownerServices = saved.ownerServices || {};
@@ -758,6 +795,22 @@ document.addEventListener("click", (event) => {
     return;
   }
 
+  const authTab = event.target.closest("[data-auth-tab]");
+  if (authTab) {
+    state.authTab = authTab.dataset.authTab;
+    render();
+    return;
+  }
+
+  const photo = event.target.closest("[data-foto]");
+  if (photo) {
+    Alojamiento.photoAction(photo.dataset.foto, Number(photo.dataset.index));
+    Alojamiento.apply(getCabin("roble"));
+    render();
+    document.querySelector(".photo-card")?.scrollIntoView({ block: "center" });
+    return;
+  }
+
   const day = event.target.closest("[data-day]");
   if (day) {
     pickDay(day.dataset.day);
@@ -781,17 +834,29 @@ document.addEventListener("click", (event) => {
     case "auth-booking":
       startAuth("booking");
       break;
+    case "auth-booking-login":
+      startAuth("booking", "login");
+      break;
+    case "auth-register":
+      startAuth("home");
+      break;
+    case "switch-mode":
+      if (state.session?.role !== "owner") break;
+      state.mode = state.mode === "socio" ? "huesped" : "socio";
+      persistDemoState();
+      profileMenu.hidden = true;
+      navigate(state.mode === "socio" ? "owner" : "home");
+      toast(state.mode === "socio" ? "Modo socio: su panel y sus solicitudes." : "Modo huésped: así ven la plataforma sus huéspedes.");
+      break;
     case "auth-reservations":
       startAuth("reservations");
       break;
     case "owner-login":
       state.session = { name: "Socio de Cabinas El Roble", email: Store.settings().correo || "socio@demo", role: "owner" };
+      state.mode = "socio";
       persistDemoState();
       navigate("owner");
       toast("Entró al panel del socio.");
-      break;
-    case "guest-login":
-      startAuth("home");
       break;
     case "coming-soon":
       navigate("comingSoon");
@@ -824,6 +889,7 @@ document.addEventListener("click", (event) => {
       break;
     case "logout":
       state.session = null;
+      state.mode = "huesped";
       persistDemoState();
       navigate("home");
       toast("Se cerró la sesión de demostración.");
@@ -838,15 +904,6 @@ document.addEventListener("submit", (event) => {
     return;
   }
 
-  if (event.target.id === "guest-lookup") {
-    event.preventDefault();
-    const email = String(new FormData(event.target).get("email") || "").trim().toLowerCase();
-    if (!email) return;
-    Solicitudes.saveGuest({ name: "", email, phone: "" });
-    render();
-    return;
-  }
-
   if (event.target.id === "socio-settings") {
     event.preventDefault();
     const values = new FormData(event.target);
@@ -857,44 +914,44 @@ document.addEventListener("submit", (event) => {
     return;
   }
 
-  if (event.target.id === "service-form") {
+  if (event.target.id === "register-form") {
     event.preventDefault();
-    if (state.session?.role !== "owner" || !event.target.reportValidity()) return;
-    const values = new FormData(event.target);
-    const name = String(values.get("name")).trim();
-    const detail = String(values.get("detail")).trim();
-    if (!name || !detail) {
-      toast("Complete el nombre y la descripción del servicio.");
-      return;
-    }
-    const service = { icon: "room_service", name, detail, price: formatCurrency(Number(values.get("price"))) };
-    const previous = state.ownerServices.roble || [];
-    state.ownerServices.roble = [...previous, service];
-    if (!persistDemoState()) {
-      state.ownerServices.roble = previous;
-      return;
-    }
-    render();
-    toast("Servicio agregado a Cabinas El Roble en este navegador.");
+    submitRegister(event.target);
     return;
   }
 
-  if (event.target.id === "auth-form") {
+  if (event.target.id === "login-form") {
     event.preventDefault();
-    if (!event.target.reportValidity()) return;
+    submitLogin(event.target);
+    return;
+  }
+
+  if (event.target.id === "profile-form") {
+    event.preventDefault();
     const values = new FormData(event.target);
-    const email = String(values.get("email")).trim().toLowerCase();
-    const password = String(values.get("password"));
-    const account = state.nextAfterLogin === "owner" ? ownerAccount : demoAccount;
-    if (email !== account.email || password !== account.password) {
-      toast("Correo o contraseña incorrectos. Use las credenciales de demostración.");
-      return;
-    }
-    state.session = { name: account.name, email: account.email, phone: account.phone || "", role: account.role || "guest" };
-    persistDemoState();
-    const destination = state.nextAfterLogin || "home";
-    toast("Sesión de demostración iniciada.");
-    navigate(destination);
+    const name = String(values.get("name") || "").trim();
+    const phone = normalizePhone(values.get("phone"));
+    if (name.length < 3) return toast("Escriba su nombre completo.");
+    if (!phone) return toast("Revise el WhatsApp: debe tener 8 dígitos de Costa Rica.");
+    Store.saveGuest({ name, email: state.session.email, phone })
+      .then(() => toast("Datos guardados. El socio los usará en sus próximos avisos."))
+      .catch(() => toast("No se pudieron guardar en Firebase. Revise las reglas de la colección huespedes."))
+      .finally(() => { state.session = { ...state.session, name, phone }; persistDemoState(); render(); });
+    return;
+  }
+
+  if (event.target.id === "listing-form") {
+    event.preventDefault();
+    if (state.session?.role !== "owner") return;
+    const result = Alojamiento.readForm(event.target, getCabin("roble"));
+    if (result.error) return toast(result.error);
+    const button = event.target.querySelector('[type="submit"]');
+    button.disabled = true;
+    Store.saveSettings({ alojamiento: result.data })
+      .then(() => { delete event.target.dataset.dirty; toast("Alojamiento actualizado: los huéspedes ya ven los cambios."); })
+      .catch(() => toast("No se pudo guardar el alojamiento. Revise la conexión."))
+      .finally(() => { button.disabled = false; });
+    return;
   }
 });
 
@@ -914,6 +971,26 @@ document.addEventListener("change", (event) => {
 
 document.addEventListener("change", (event) => {
   if (event.target.matches('#booking-form input[type="date"]')) updateBookingDate(event.target);
+  if (event.target.matches('#booking-form input[name="service"]')) {
+    state.pendingReservation = collectBookingForm();
+    const y = window.scrollY;
+    render();
+    window.scrollTo(0, y);
+  }
+  if (event.target.id === "photo-input" && event.target.files.length) {
+    Alojamiento.addPhotos([...event.target.files]).then((result) => {
+      Alojamiento.apply(getCabin("roble"));
+      render();
+      document.querySelector(".photo-card")?.scrollIntoView({ block: "center" });
+      toast(result.errors.length ? result.errors.join(" ") : "Fotos cargadas. Ya se ven en la ficha del alojamiento.");
+    });
+  }
+});
+
+// Marca la ficha con cambios sin guardar para no perderlos si llega una solicitud.
+document.addEventListener("input", (event) => {
+  const form = event.target.closest("#listing-form");
+  if (form) form.dataset.dirty = "1";
 });
 
 document.addEventListener("keydown", (event) => {
@@ -931,6 +1008,18 @@ window.addEventListener("resize", () => {
 
 loadDemoState();
 loadDraft();
+Alojamiento.apply(getCabin("roble"));
+Store.subscribe(() => {
+  Alojamiento.apply(getCabin("roble"));
+  const typing = document.activeElement?.matches("input, textarea, select");
+  if (["home", "detail", "booking", "account"].includes(state.screen) && !typing && !document.querySelector("#cancel-modal")) {
+    const y = window.scrollY;
+    if (state.screen === "booking") state.pendingReservation = collectBookingForm();
+    render();
+    window.scrollTo(0, y);
+    if (state.screen === "detail") window.setTimeout(initializeDetailMap, 70);
+  }
+});
 showCurrentPage();
 Solicitudes.start();
 window.addEventListener("popstate", showCurrentPage);

@@ -6,6 +6,7 @@ const Store = (() => {
   const LOCAL_KEY = "tucabinacr-demo-compartida";
   const FIREBASE_VERSION = "10.12.2";
   let requests = [];
+  let guests = [];
   let settings = { ...(config.socio || {}) };
   let db = null;
   let ready = false;
@@ -33,6 +34,7 @@ const Store = (() => {
     try {
       const saved = JSON.parse(localStorage.getItem(LOCAL_KEY) || "{}");
       requests = Array.isArray(saved.requests) ? saved.requests : [];
+      guests = Array.isArray(saved.guests) ? saved.guests : [];
       settings = { ...(config.socio || {}), ...(saved.settings || {}) };
     } catch (error) {
       console.error("No se pudieron leer los datos de la demo:", error);
@@ -41,7 +43,7 @@ const Store = (() => {
   }
 
   function writeLocal() {
-    localStorage.setItem(LOCAL_KEY, JSON.stringify({ requests, settings }));
+    localStorage.setItem(LOCAL_KEY, JSON.stringify({ requests, settings, guests }));
   }
 
   async function init() {
@@ -79,6 +81,15 @@ const Store = (() => {
         settings = { ...(config.socio || {}), ...(doc.exists ? doc.data() : {}) };
         emit();
       });
+      // Huéspedes registrados: el socio los usa para los avisos por correo y WhatsApp.
+      const listenGuests = () => db.collection("huespedes").onSnapshot((snapshot) => {
+        guests = snapshot.docs.map((doc) => ({ id: doc.id, ...doc.data() }));
+        emit();
+      }, (error) => {
+        console.error("Firestore huespedes:", error);
+        window.setTimeout(listenGuests, 5000);
+      });
+      listenGuests();
     } catch (error) {
       console.error(error);
       window.dispatchEvent(new CustomEvent("demo-error", { detail: "No se pudo conectar con Firebase. Revise su conexión." }));
@@ -126,14 +137,44 @@ const Store = (() => {
     emit();
   }
 
+  function guestKey(email) {
+    return String(email || "").trim().toLowerCase();
+  }
+
+  // Registra o actualiza un huésped. El correo es su identificador.
+  async function saveGuest(profile) {
+    const id = guestKey(profile.email);
+    const data = { ...profile, email: id, updatedAt: new Date().toISOString() };
+    if (mode === "firebase") {
+      await db.collection("huespedes").doc(id).set(data, { merge: true });
+      guests = [...guests.filter((item) => item.id !== id), { id, ...data }];
+      return { id, ...data };
+    }
+    readLocal();
+    guests = [...guests.filter((item) => item.id !== id), { id, ...data }];
+    writeLocal();
+    emit();
+    return { id, ...data };
+  }
+
+  async function findGuest(email) {
+    const id = guestKey(email);
+    const cached = guests.find((item) => item.id === id);
+    if (cached || mode !== "firebase") return cached || null;
+    const doc = await db.collection("huespedes").doc(id).get();
+    return doc.exists ? { id, ...doc.data() } : null;
+  }
+
   async function reset() {
     if (mode === "firebase") {
       const snapshot = await db.collection("solicitudes").get();
-      await Promise.all(snapshot.docs.map((doc) => doc.ref.delete()));
+      const people = await db.collection("huespedes").get().catch(() => ({ docs: [] }));
+      await Promise.all([...snapshot.docs, ...people.docs].map((doc) => doc.ref.delete()));
       return;
     }
     readLocal();
     requests = [];
+    guests = [];
     writeLocal();
     emit();
   }
@@ -145,6 +186,9 @@ const Store = (() => {
     update,
     reset,
     saveSettings,
+    saveGuest,
+    findGuest,
+    guest: (email) => guests.find((item) => item.id === guestKey(email)) || null,
     isReady: () => ready,
     all: () => [...requests].sort((a, b) => String(b.createdAt).localeCompare(String(a.createdAt))),
     get: (id) => requests.find((item) => item.id === id),

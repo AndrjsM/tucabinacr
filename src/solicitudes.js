@@ -2,7 +2,6 @@
 // huésped y bandeja del socio. Usa funciones globales de app.js (state, render,
 // toast, icon, escapeHtml, formatCurrency, formatDate, getCabin).
 const Solicitudes = (() => {
-  const GUEST_KEY = "tucabinacr-huesped";
   const ACTIVE = ["nueva", "contactada"];
   const LABELS = { nueva: "Nueva", contactada: "Contactada", confirmada: "Confirmada", completada: "Completada", rechazada: "Rechazada", cancelada: "Cancelada", vencida: "Vencida" };
   const BADGE = { nueva: "", contactada: "contacted", confirmada: "confirmed", completada: "confirmed", rechazada: "cancelled", cancelada: "cancelled", vencida: "cancelled" };
@@ -47,12 +46,23 @@ const Solicitudes = (() => {
     return nights;
   }
 
+  // El huésped es la cuenta con la que se ingresó (ver guestProfile en app.js).
   function guest() {
-    try { return JSON.parse(localStorage.getItem(GUEST_KEY) || "null"); } catch { return null; }
+    return guestProfile();
   }
 
-  function saveGuest(data) {
-    localStorage.setItem(GUEST_KEY, JSON.stringify(data));
+  // Completa la solicitud con los datos más recientes del huésped registrados en Firebase.
+  function withGuest(request) {
+    if (!request) return request;
+    const profile = Store.guest(request.guestEmail);
+    return profile ? { ...request, guestName: profile.name || request.guestName, guestPhone: profile.phone || request.guestPhone } : request;
+  }
+
+  function serviceLines(request) {
+    const servicios = request.desglose?.servicios || [];
+    const descuentos = request.desglose?.descuentos || [];
+    if (!servicios.length && !descuentos.length) return request.serviceNames?.length ? `<p>Servicios: ${request.serviceNames.map(escapeHtml).join(", ")}</p>` : "";
+    return `<ul class="quote-lines">${servicios.map((item) => `<li>${icon("add_circle")}${escapeHtml(item.name)} <span>${formatCurrency(item.monto)}</span></li>`).join("")}${descuentos.map((item) => `<li class="discount">${icon("sell")}${escapeHtml(item.label)} <span>−${formatCurrency(item.monto)}</span></li>`).join("")}</ul>`;
   }
 
   function countdown(iso) {
@@ -94,16 +104,15 @@ const Solicitudes = (() => {
     const me = guest();
     const head = `<div class="home-heading"><h1>Mis reservas</h1><p>El estado se actualiza solo cuando el socio responde.</p></div>`;
     if (!me) {
-      return `<div class="page-shell">${head}<div class="empty-state">${icon("calendar_month")}<h2>Aún no tiene solicitudes en este teléfono</h2><p>Cuando envíe su primera solicitud, podrá seguir aquí su estado. Si ya envió una, escriba el correo que usó.</p>
-        <form class="lookup-form" id="guest-lookup"><div class="input-stack"><label for="lookup-email">Correo</label><input id="lookup-email" name="email" type="email" required autocomplete="email"></div><button class="secondary-button" type="submit">Ver mis solicitudes</button></form>
-        <button class="primary-button" type="button" data-cabin="roble" style="margin-top:14px">Ir a Cabinas El Roble</button></div></div>`;
+      return `<div class="page-shell">${head}<div class="empty-state">${icon("calendar_month")}<h2>Ingrese para ver sus reservas</h2><p>Cree su cuenta de huésped o ingrese con el correo con el que se registró.</p>
+        <div class="profile-actions"><button class="primary-button" type="button" data-action="auth-reservations">Crear cuenta o ingresar</button><button class="ghost-button" type="button" data-cabin="roble">Ir a Cabinas El Roble</button></div></div></div>`;
     }
     const mine = Store.all().filter((item) => String(item.guestEmail).toLowerCase() === String(me.email).toLowerCase());
     if (!mine.length) {
-      return `<div class="page-shell">${head}<div class="empty-state">${icon("calendar_month")}<h2>No hay solicitudes para ${escapeHtml(me.email)}</h2><p>${Store.isReady() ? "Envíe una solicitud desde la página del alojamiento." : "Cargando…"}</p><button class="primary-button" type="button" data-cabin="roble" style="margin-top:14px">Ir a Cabinas El Roble</button> <button class="ghost-button" type="button" data-socio="olvidar-huesped" style="margin-top:14px">Usar otro correo</button></div></div>`;
+      return `<div class="page-shell">${head}<div class="empty-state">${icon("calendar_month")}<h2>No hay solicitudes para ${escapeHtml(me.email)}</h2><p>${Store.isReady() ? "Envíe una solicitud desde la página del alojamiento." : "Cargando…"}</p><button class="primary-button" type="button" data-cabin="roble" style="margin-top:14px">Ir a Cabinas El Roble</button></div></div>`;
     }
     return `<div class="page-shell">${head}<div class="reservation-list">${mine.map(renderGuestCard).join("")}</div>
-      <p class="prototype-note">Viendo las solicitudes de ${escapeHtml(me.email)} · <button class="link-button" type="button" data-socio="olvidar-huesped">Usar otro correo</button></p></div>`;
+      <p class="prototype-note">Solicitudes de ${escapeHtml(me.email)}.</p></div>`;
   }
 
   function renderGuestCard(request) {
@@ -126,6 +135,7 @@ const Solicitudes = (() => {
       <div class="reservation-content"><div class="reservation-heading"><div><h2>${escapeHtml(socio.nombre || cabin.name)}</h2><p>${escapeHtml(request.unitName)} · ${request.guests} ${request.guests === 1 ? "persona" : "personas"}</p></div><span class="status-badge ${BADGE[status]}">${LABELS[status]}</span></div>
         <div class="reservation-dates"><span>Fechas de estadía · ${request.nights} ${request.nights === 1 ? "noche" : "noches"}</span><strong>${formatDate(request.checkIn)} – ${formatDate(request.checkOut)}</strong></div>
         ${active !== undefined ? `<div class="timeline">${steps.map((step, index) => `<div class="timeline-step ${index < active ? "done" : ""} ${index === active ? "current" : ""}">${step}</div>`).join("")}</div>` : ""}
+        ${serviceLines(request)}
         <div class="reservation-detail">${messages[status] || ""} Total estimado: <strong>${formatCurrency(request.total)}</strong>, pago directo al alojamiento.</div>
         ${socioPhone && ["nueva", "contactada", "confirmada"].includes(status) ? `<div class="reservation-actions"><a class="ghost-button" href="https://wa.me/506${socioPhone}" target="_blank" rel="noopener">${icon("chat")}Escribir al socio por WhatsApp</a></div>` : ""}
       </div></article>`;
@@ -147,7 +157,8 @@ const Solicitudes = (() => {
     return `<section class="form-card inbox-card"><div class="inbox-head"><h2>Solicitudes</h2><span class="live-dot">${Store.mode === "firebase" ? "En vivo" : "Solo este navegador"}</span></div>${body}</section>`;
   }
 
-  function renderOwnerCard(request) {
+  function renderOwnerCard(original) {
+    const request = withGuest(original);
     const status = effectiveStatus(request);
     const socio = Store.settings();
     const wa = (kind) => Notify.whatsappLink(kind, request, socio);
@@ -174,7 +185,7 @@ const Solicitudes = (() => {
       <h3>${escapeHtml(request.guestName)}</h3>
       <p>${escapeHtml(request.unitName)} · ${formatDate(request.checkIn)} al ${formatDate(request.checkOut)} · ${request.nights} ${request.nights === 1 ? "noche" : "noches"} · ${request.guests} ${request.guests === 1 ? "persona" : "personas"}</p>
       <p>Total estimado <strong>${formatCurrency(request.total)}</strong> · ${escapeHtml(request.guestPhone)} · ${escapeHtml(request.guestEmail)}</p>
-      ${request.serviceNames && request.serviceNames.length ? `<p>Le interesa: ${request.serviceNames.map(escapeHtml).join(", ")}</p>` : ""}
+      ${serviceLines(request)}
       ${request.reason ? `<p>Motivo: ${escapeHtml(request.reason)}</p>` : ""}
       ${step ? `<p class="inbox-step">${step}</p>` : ""}
       ${actions ? `<div class="inbox-actions">${actions}</div>` : ""}
@@ -231,7 +242,7 @@ const Solicitudes = (() => {
   // ---------- Acciones ----------
   async function handle(button) {
     const action = button.dataset.socio;
-    const request = button.dataset.id ? Store.get(button.dataset.id) : null;
+    const request = button.dataset.id ? withGuest(Store.get(button.dataset.id)) : null;
     const socio = Store.settings();
     switch (action) {
       case "contactar":
@@ -264,14 +275,10 @@ const Solicitudes = (() => {
         break;
       }
       case "reiniciar":
-        if (window.confirm("¿Borrar todas las solicitudes de la demostración? Se eliminan los nombres, correos y teléfonos registrados.")) {
+        if (window.confirm("¿Borrar todas las solicitudes y las cuentas de huéspedes de la demostración? Se eliminan los nombres, correos y teléfonos registrados. La ficha del alojamiento se conserva.")) {
           await Store.reset();
-          toast("Demostración reiniciada: se borraron las solicitudes.");
+          toast("Demostración reiniciada: se borraron las solicitudes y los huéspedes.");
         }
-        break;
-      case "olvidar-huesped":
-        localStorage.removeItem(GUEST_KEY);
-        render();
         break;
     }
   }
@@ -283,7 +290,7 @@ const Solicitudes = (() => {
       if (!ACTIVE.includes(request.status) || effectiveStatus(request) !== "vencida" || expiring.has(request.id)) return;
       expiring.add(request.id);
       await Store.update(request.id, { status: "vencida", closedAt: new Date().toISOString() });
-      await Notify.email("vencida", request, Store.settings());
+      await Notify.email("vencida", withGuest(request), Store.settings());
     });
   }
 
@@ -298,7 +305,12 @@ const Solicitudes = (() => {
     processExpired();
     const modalOpen = document.querySelector("#cancel-modal");
     const typing = document.activeElement?.matches("input, textarea, select");
-    if (["reservations", "owner"].includes(state.screen) && !modalOpen && !typing) render();
+    const editing = document.querySelector("#listing-form[data-dirty]");
+    if (["reservations", "owner"].includes(state.screen) && !modalOpen && !typing && !editing) {
+      const y = window.scrollY;
+      render();
+      window.scrollTo(0, y);
+    }
     const availability = document.querySelector("#availability");
     if (availability && state.screen === "booking") availability.innerHTML = renderAvailability(state.cabinId, getSelectedUnit().id, state.checkIn, state.checkOut);
   }
@@ -322,5 +334,5 @@ const Solicitudes = (() => {
     Store.init();
   }
 
-  return { start, contactDeadline, occupiedNights, nightsOf, renderAvailability, renderGuestReservations, renderOwnerInbox, renderOwnerSettings, guest, saveGuest };
+  return { start, contactDeadline, occupiedNights, nightsOf, renderAvailability, renderGuestReservations, renderOwnerInbox, renderOwnerSettings, guest };
 })();

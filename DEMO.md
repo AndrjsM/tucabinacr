@@ -48,21 +48,36 @@ Una sola plantilla sirve para los seis avisos: solicitud recibida (huésped), so
    firebase: { apiKey: "...", authDomain: "...", projectId: "...", appId: "..." },
    ```
 
-Se usan dos colecciones: `solicitudes` y `ajustes` (documento `socio`).
+Se usan tres colecciones: `solicitudes`, `huespedes` (cuentas de huésped: nombre, correo y WhatsApp) y `ajustes` (documento `socio`, con la ficha del alojamiento). Las fotos del alojamiento quedan en el navegador del socio.
 
 ## 3. Guion de la presentación
 
-1. Abra `anfitrion.html` en su teléfono o en la computadora proyectada → **Entrar como socio**.
-2. En **Ajustes de la demostración**, escriba el correo y el WhatsApp de quien hace de socio → **Guardar ajustes**.
-3. Comparta el enlace del sitio con sus compañeros. Cada uno toca **Soy huésped**, elige noches en el calendario y llena su nombre, correo y WhatsApp reales.
-4. Al socio le llega la solicitud al instante (y por correo). Toque **Contactar por WhatsApp**: se abre WhatsApp con el mensaje listo, solo hay que enviarlo.
-5. **Confirmar reserva** → sale el correo de confirmación y el botón para enviarla también por WhatsApp.
-6. Con otra solicitud, muestre **Rechazar** (el huésped recibe un mensaje cortés: alta demanda de solicitudes) o, ya confirmada, **Cancelar reserva** con su motivo.
-7. Cada compañero ve el cambio en **Mis reservas** sin recargar.
-8. Al terminar, **Reiniciar demostración** borra todas las solicitudes, con sus nombres, correos y teléfonos.
+La demo cuenta tres historias: **cómo se registran**, **qué puede hacer el socio** y **qué puede hacer el huésped**.
+
+**A. Cómo se registran**
+1. **Socio:** no se registra solo. Nitza cierra la venta y le crea la cuenta (en la plataforma real, por invitación). En la demo, el socio entra por su enlace: `anfitrion.html` → **Entrar como socio**.
+2. **Huésped:** comparta el enlace del sitio con sus compañeros. Cada uno toca **Crear mi cuenta** y escribe su nombre, correo y WhatsApp. Esos datos quedan en Firebase y son los que usa el socio para avisarle por correo y WhatsApp.
+3. El huésped **no ve nada del socio** en su menú. Solo el socio tiene el botón **Cambiar a modo huésped / modo socio**, para ver su cabina como la ven sus clientes.
+
+**B. Qué puede hacer el socio (antes de que lleguen las solicitudes)**
+1. En **Ajustes de la demostración**, escriba el correo y el WhatsApp de quien hace de socio → **Guardar ajustes**.
+2. En **Mi alojamiento**: cambie el **precio por noche**, active una **promoción** (por ejemplo 10 %), el **descuento por estadía larga** y el **descuento por paquete de servicios**.
+3. Marque **comodidades** de la lista (cargador 220 V para carro eléctrico, pet friendly, ducha con agua caliente…) y elija **servicios adicionales** con su precio. Todo es de listas cerradas, como pide el alcance (ALO-06).
+4. **Cargue fotos** y elija la principal. → **Guardar mi alojamiento**: los huéspedes ven los cambios al instante.
+
+**C. Qué puede hacer el huésped**
+1. Entra a Cabinas El Roble: ve fotos, comodidades, servicios y promociones.
+2. Elige unidad, noches en el calendario y **agrega servicios**: el resumen muestra cada servicio y los descuentos aplicados.
+3. Envía la solicitud y la sigue en **Mis reservas**, que cambia sola.
+
+**D. El socio responde**
+1. La solicitud le llega al instante (y por correo) con los servicios y el total. **Contactar por WhatsApp** abre el mensaje listo.
+2. **Confirmar reserva** → correo de confirmación y botón de WhatsApp.
+3. Con otra solicitud, **Rechazar** (mensaje cortés: alta demanda de solicitudes) o, ya confirmada, **Cancelar reserva** con su motivo.
+4. Al terminar, **Reiniciar demostración** borra las solicitudes y las cuentas de los huéspedes, con sus nombres, correos y teléfonos.
 
 ## Qué es real y qué no
 
 - **Real:** correos (con EmailJS), mensajes de WhatsApp (los envía el socio desde su teléfono con wa.me), datos compartidos (con Firebase), plazos de contacto (3 horas de día, hasta las 9:00 a. m. de noche) y de confirmación (12 horas).
 - **No incluido, como en el Piloto 1:** cobro en línea (el pago se acuerda directamente por WhatsApp), WhatsApp automático, buscador y mapa (Piloto 2).
-- **Simplificado para la demo:** el socio entra sin contraseña; los plazos vencidos se registran mientras el panel del socio está abierto; no hay notificaciones push.
+- **Simplificado para la demo:** el socio y el huésped entran sin contraseña; las fotos se guardan en el navegador del socio (en la plataforma real, en Amazon S3), así que solo se ven en ese navegador; los plazos vencidos se registran mientras el panel del socio está abierto; no hay notificaciones push.
