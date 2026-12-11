@@ -791,3 +791,12 @@ button[data-action="submit-booking"]:disabled { opacity: 0.55; cursor: not-allow
 .saved-count-chip .material-symbols-outlined { font-size: 15px; font-variation-settings: "FILL" 1; }
 .saved-hint .text-link { padding: 0; border: 0; background: none; color: var(--forest); font: inherit; font-weight: 700; text-decoration: underline; cursor: pointer; }
 .saved-grid { margin-top: 8px; }
+
+/* Móvil: que la barra inferior y los botones fijos no tapen el contenido */
+@media (max-width: 900px) {
+  #app { padding-bottom: calc(86px + env(safe-area-inset-bottom)); }
+  #app:has(.booking-sticky-submit), #app:has(.mobile-booking-bar) { padding-bottom: calc(150px + env(safe-area-inset-bottom)); }
+  body:has(.booking-sticky-submit) .toast-region, body:has(.mobile-booking-bar) .toast-region { bottom: calc(132px + env(safe-area-inset-bottom)); }
+  .listing-save { bottom: calc(72px + env(safe-area-inset-bottom)); }
+  [id], .form-card, .owner-tabs a { scroll-margin-bottom: calc(140px + env(safe-area-inset-bottom)); }
+}
